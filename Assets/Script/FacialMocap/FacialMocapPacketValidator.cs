@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 
 public static class FacialMocapPacketValidator
 {
@@ -17,18 +16,8 @@ public static class FacialMocapPacketValidator
             if (headIndex >= 0 && headIndex + 5 < value.Length)
                 return true;
 
-            int separatorIndex = value.LastIndexOf('-');
-            if (separatorIndex <= 0 || separatorIndex >= value.Length - 1)
-                continue;
-
-            if (float.TryParse(
-                    value.Substring(separatorIndex + 1),
-                    NumberStyles.Float,
-                    CultureInfo.InvariantCulture,
-                    out _))
-            {
+            if (FacialMocapBlendShapeParser.TryParse(value, out _, out _))
                 return true;
-            }
         }
 
         return false;

@@ -7,23 +7,15 @@ using System.Linq;
 public class iFacialMocapAnimator : MonoBehaviour
 {
     private const float NeutralReturnSpeed = 5f;
+    private const string HeadMarker = "head#";
+    // iFacialMocap 머리 각도는 도 단위로 오므로 기본 감도는 1배다.
+    private const float DefaultHeadSensitivity = 1f;
+    private static readonly Vector3 DefaultRotationMultiplier = new Vector3(1f, -1f, 1f);
 
     #region 변수 선언
     [Header("설정 조정")]
     [Tooltip("체크하면 내 왼쪽 눈 감을 때 모델도 왼쪽 눈을 감습니다. (체크 해제 시 거울 모드)")]
     public bool swapLeftRightEye = true;
-
-    [Header("회전 데이터 처리 설정")]
-    [Tooltip("수신된 데이터가 라디안 단위라면 체크 (기본 체크)")]
-    public bool useRadians = true;
-
-    [Header("데이터 소스 매핑")]
-    [Tooltip("고개 끄덕임(Pitch)을 담당하는 데이터 번호 (기본 5)")]
-    public int pitchSourceIndex = 5;
-    [Tooltip("고개 돌리기(Yaw)를 담당하는 데이터 번호 (기본 3)")]
-    public int yawSourceIndex = 3;
-    [Tooltip("고개 갸웃(Roll)을 담당하는 데이터 번호 (기본 4)")]
-    public int rollSourceIndex = 4;
 
     [Header("캘리브레이션 (보정)")]
     [Tooltip("이 버튼을 체크하면 현재 머리 각도를 0점으로 설정합니다. (기울어짐 해결)")]
@@ -37,10 +29,10 @@ public class iFacialMocapAnimator : MonoBehaviour
 
     [Header("회전 보정 (최종 감도 및 오프셋)")]
     [Tooltip("각 축별 회전 방향 및 세기 (X: Pitch, Y: Yaw, Z: Roll). -1은 반전.")]
-    public Vector3 rotationMultiplier = new Vector3(1f, -1f, 1f);
+    public Vector3 rotationMultiplier = DefaultRotationMultiplier;
 
-    [Tooltip("전체 감도")]
-    public float headSensitivity = 5.0f;
+    [Tooltip("전체 감도 (수신 각도에 곱하는 배율, 1이면 실제 각도 그대로)")]
+    public float headSensitivity = DefaultHeadSensitivity;
 
     [Tooltip("추가 수동 오프셋 (필요시 사용)")]
     public Vector3 additionalOffset = Vector3.zero;
@@ -153,7 +145,7 @@ public class iFacialMocapAnimator : MonoBehaviour
         // 쉐이프키가 가장 많은 렌더러를 얼굴로 간주
         var best = renderers.OrderByDescending(r => r.sharedMesh.blendShapeCount).First();
         faceMeshRenderer = best;
-        Debug.Log($"✅ [자동 연결] 얼굴 메쉬: {best.name}");
+        Debug.Log($"[자동 연결] 얼굴 메쉬: {best.name}");
     }
 
     // 머리 뼈를 자동으로 찾아주는 메서드
@@ -178,7 +170,7 @@ public class iFacialMocapAnimator : MonoBehaviour
                 }
             }
         }
-        if (headBone != null) Debug.Log($"✅ [자동 연결] 머리 뼈: {headBone.name}");
+        if (headBone != null) Debug.Log($"[자동 연결] 머리 뼈: {headBone.name}");
     }
 
     // 좌우 눈 뼈를 자동으로 찾아주는 메서드
@@ -192,7 +184,7 @@ public class iFacialMocapAnimator : MonoBehaviour
             if (leftEyeBone == null)
                 leftEyeBone = FindEyeBoneByName(true);
             if (leftEyeBone != null)
-                Debug.Log($"✅ [자동 연결] 왼쪽 눈 뼈: {leftEyeBone.name}");
+                Debug.Log($"[자동 연결] 왼쪽 눈 뼈: {leftEyeBone.name}");
         }
 
         if (rightEyeBone == null)
@@ -202,7 +194,7 @@ public class iFacialMocapAnimator : MonoBehaviour
             if (rightEyeBone == null)
                 rightEyeBone = FindEyeBoneByName(false);
             if (rightEyeBone != null)
-                Debug.Log($"✅ [자동 연결] 오른쪽 눈 뼈: {rightEyeBone.name}");
+                Debug.Log($"[자동 연결] 오른쪽 눈 뼈: {rightEyeBone.name}");
         }
     }
 
@@ -261,14 +253,10 @@ public class iFacialMocapAnimator : MonoBehaviour
         {
             if (string.IsNullOrEmpty(valuePair)) continue;
 
-            if (valuePair.Contains("head#"))
+            int headIndex = valuePair.IndexOf(HeadMarker, StringComparison.Ordinal);
+            if (headIndex >= 0)
             {
-                int index = valuePair.IndexOf("head#");
-                if (index + 5 < valuePair.Length)
-                {
-                    string rawData = valuePair.Substring(index + 5);
-                    currentHeadEuler = ParseHeadRotationEuler(rawData);
-                }
+                TryStoreHeadRotation(valuePair.Substring(headIndex + HeadMarker.Length));
             }
             else if (valuePair.Contains("rightEye#"))
             {
@@ -278,18 +266,9 @@ public class iFacialMocapAnimator : MonoBehaviour
             {
                 TryStoreEyeRotation(valuePair, "leftEye#", true);
             }
-            else if (valuePair.Contains("-"))
+            else if (FacialMocapBlendShapeParser.TryParse(valuePair, out string name, out float weight))
             {
-                var pair = valuePair.Split('-');
-                if (pair.Length == 2)
-                {
-                    string key = RemapBlendshapeKey(pair[0], swapLeftRightEye);
-                    if (float.TryParse(pair[1], out float value))
-                    {
-                        if (value <= 1.0f) value *= 100f;
-                        currentBlendShapes[key] = Mathf.Clamp(value, 0f, 100f);
-                    }
-                }
+                currentBlendShapes[RemapBlendshapeKey(name, swapLeftRightEye)] = weight;
             }
         }
     }
@@ -422,8 +401,8 @@ public class iFacialMocapAnimator : MonoBehaviour
     public void ResetCalibration()
     {
         calibrationOffsetEuler = Vector3.zero;
-        rotationMultiplier = new Vector3(1f, -1f, 1f);
-        headSensitivity = 5f;
+        rotationMultiplier = DefaultRotationMultiplier;
+        headSensitivity = DefaultHeadSensitivity;
         additionalOffset = Vector3.zero;
         calibrationStatus = "기본값 복원 완료";
         Debug.Log("[Calibration] 보정값을 기본값으로 복원했습니다.");
@@ -579,38 +558,15 @@ public class iFacialMocapAnimator : MonoBehaviour
         return rotation.x != 0f || rotation.y != 0f || rotation.z != 0f || rotation.w != 0f;
     }
 
-    // 문자열 데이터를 파싱하여 오일러 각도로 변환
-    private Vector3 ParseHeadRotationEuler(string rotationData)
+    // head#은 회전 X,Y,Z(도) 다음에 위치 X,Y,Z가 온다. 앞의 회전 3개만 사용한다.
+    private void TryStoreHeadRotation(string rawData)
     {
-        var axis = rotationData.Split(',');
-        float x = 0, y = 0, z = 0;
-        var style = System.Globalization.NumberStyles.Any;
-        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        if (!FacialMocapRotationParser.TryParseEuler(rawData, out Vector3 rotation)) return;
 
-        // 설정된 인덱스에서 데이터 추출
-        int p = pitchSourceIndex;
-        int yw = yawSourceIndex;
-        int r = rollSourceIndex;
-
-        // 배열 범위 체크 (안전장치)
-        if (p >= 0 && p < axis.Length) float.TryParse(axis[p], style, culture, out x);
-        if (yw >= 0 && yw < axis.Length) float.TryParse(axis[yw], style, culture, out y);
-        if (r >= 0 && r < axis.Length) float.TryParse(axis[r], style, culture, out z);
-
-        // 라디안 변환
-        if (useRadians)
-        {
-            x *= Mathf.Rad2Deg;
-            y *= Mathf.Rad2Deg;
-            z *= Mathf.Rad2Deg;
-        }
-
-        // 1차 정규화
-        x = NormalizeAngle(x);
-        y = NormalizeAngle(y);
-        z = NormalizeAngle(z);
-
-        return new Vector3(x, y, z);
+        currentHeadEuler = new Vector3(
+            NormalizeAngle(rotation.x),
+            NormalizeAngle(rotation.y),
+            NormalizeAngle(rotation.z));
     }
 
     // 각도를 -180 ~ 180 사이로 정규화

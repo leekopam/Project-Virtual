@@ -8,7 +8,7 @@ using UnityEngine;
 public class FacialMocapCoreTests
 {
     private const string ProfileName = "CodexFacialMocapCoreTests";
-    private const string StoragePrefix = "ProjectVirtual.iFacialMocap.Calibration." + ProfileName + ".";
+    private const string StoragePrefix = "ProjectVirtual.iFacialMocap.Calibration.v2." + ProfileName + ".";
 
     private static readonly string[] CalibrationKeys =
     {
@@ -59,6 +59,40 @@ public class FacialMocapCoreTests
         Assert.That(FacialMocapRotationParser.TryParseEuler("6.0,-1.5,0.25", out Vector3 rotation), Is.True);
         Assert.That(rotation, Is.EqualTo(new Vector3(6f, -1.5f, 0.25f)));
         Assert.That(FacialMocapRotationParser.TryParseEuler("6,broken,0.25", out _), Is.False);
+    }
+
+    [Test]
+    public void RotationParser_UsesHeadRotationNotPosition()
+    {
+        // 공식 명세 예시: 회전 X,Y,Z(도) 다음에 위치 X,Y,Z
+        const string head = "-21.488958,-6.038993,-6.6019735,-0.030653415,-0.10287084,-0.6584072";
+
+        Assert.That(FacialMocapRotationParser.TryParseEuler(head, out Vector3 rotation), Is.True);
+        Assert.That(rotation, Is.EqualTo(new Vector3(-21.488958f, -6.038993f, -6.6019735f)));
+    }
+
+    [Test]
+    public void BlendShapeParser_KeepsZeroToHundredScale()
+    {
+        // 1%가 100%로 튀던 회귀 방지
+        Assert.That(FacialMocapBlendShapeParser.TryParse("eyeBlink_L-1", out string name, out float weight), Is.True);
+        Assert.That(name, Is.EqualTo("eyeBlink_L"));
+        Assert.That(weight, Is.EqualTo(1f));
+
+        Assert.That(FacialMocapBlendShapeParser.TryParse("jawOpen-0.5", out _, out float fraction), Is.True);
+        Assert.That(fraction, Is.EqualTo(0.5f));
+
+        Assert.That(FacialMocapBlendShapeParser.TryParse("mouthSmile_R-150", out _, out float clamped), Is.True);
+        Assert.That(clamped, Is.EqualTo(100f));
+    }
+
+    [Test]
+    public void BlendShapeParser_RejectsRotationAndMalformedEntries()
+    {
+        Assert.That(FacialMocapBlendShapeParser.TryParse("rightEye#-6.0,2.4,0.25", out _, out _), Is.False);
+        Assert.That(FacialMocapBlendShapeParser.TryParse("jawOpen-", out _, out _), Is.False);
+        Assert.That(FacialMocapBlendShapeParser.TryParse("-34", out _, out _), Is.False);
+        Assert.That(FacialMocapBlendShapeParser.TryParse("jawOpen-1,5", out _, out _), Is.False);
     }
 
     [Test]

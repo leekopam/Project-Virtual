@@ -22,7 +22,7 @@ public readonly struct FacialMocapCalibrationSettings
 
 public static class FacialMocapCalibrationStore
 {
-    private const string StoragePrefix = "ProjectVirtual.iFacialMocap.Calibration.";
+    private const string StoragePrefix = "ProjectVirtual.iFacialMocap.Calibration.v2.";
 
     private static readonly string[] RequiredKeys =
     {

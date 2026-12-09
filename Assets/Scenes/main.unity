@@ -297,15 +297,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   swapLeftRightEye: 1
-  useRadians: 1
-  pitchSourceIndex: 5
-  yawSourceIndex: 3
-  rollSourceIndex: 4
   calibrateNow: 0
   calibrationOffsetEuler: {x: 0, y: 0, z: 0}
   calibrationProfileName:
   rotationMultiplier: {x: 1, y: -1, z: 1}
-  headSensitivity: 5
+  headSensitivity: 1
   additionalOffset: {x: 0, y: 0, z: 0}
   eyeRotationMultiplier: {x: 1, y: -1, z: 1}
   eyeSensitivity: 1
