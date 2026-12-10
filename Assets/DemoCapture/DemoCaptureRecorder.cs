@@ -29,6 +29,7 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
     private Texture2D readback;
     private readonly StringBuilder values = new StringBuilder(ValuesHeader + "\n");
     private float startRealtime;
+    private long startUnixMilliseconds;
     private float frameInterval;
     private float nextFrameRealtime;
     private int frameIndex;
@@ -63,6 +64,7 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
         renderTarget = new RenderTexture(FrameWidth, FrameHeight, DepthBufferBits);
         readback = new Texture2D(FrameWidth, FrameHeight, TextureFormat.RGB24, false);
         startRealtime = Time.realtimeSinceStartup;
+        startUnixMilliseconds = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         frameInterval = 1f / options.Fps;
         nextFrameRealtime = startRealtime;
         Debug.Log($"[DemoCapture] 시작: {options.OutputFolder}, {options.Seconds}초, {options.Fps}fps");
@@ -174,6 +176,7 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
 
     private static float SignedAngle(float degrees) => degrees > 180f ? degrees - 360f : degrees;
 
+    // start_unix_ms: 여러 실행본(호스트·클라이언트) 화면을 같은 시계로 맞출 때 쓰는 캡처 시작 시각.
     // 다른 장치(-smoke-loss 등)가 재생기 값을 바꿀 수 있으므로 요약에는 인자가 아니라 실제 적용값을 적는다.
     private string BuildSummary()
     {
@@ -182,8 +185,8 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
         string loop = replayer != null ? replayer.loop.ToString() : "none";
         string recording = replayer != null ? replayer.recordingFileName : "none";
         return string.Format(CultureInfo.InvariantCulture,
-            "frames={0}\nseconds={1:F1}\nmax_head_step_deg={2:F3}\nhead_step_samples={3}\nfilter={4}\nloss_percent={5}\nloop={6}\nrecording={7}\n",
-            frameIndex, options.Seconds, stepMeter.MaxStepDegrees, stepMeter.SampleCount, filter, loss, loop, recording);
+            "frames={0}\nseconds={1:F1}\nmax_head_step_deg={2:F3}\nhead_step_samples={3}\nfilter={4}\nloss_percent={5}\nloop={6}\nrecording={7}\nstart_unix_ms={8}\n",
+            frameIndex, options.Seconds, stepMeter.MaxStepDegrees, stepMeter.SampleCount, filter, loss, loop, recording, startUnixMilliseconds);
     }
 
     private void Finish()
