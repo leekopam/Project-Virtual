@@ -3,9 +3,13 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
 
-[DefaultExecutionOrder(500)]
+// VRM 1.0 런타임(Vrm10Instance, 실행 순서 11000)이 LateUpdate에서 표정 블렌드셰이프와 눈 뼈를 매 프레임 덮어쓰므로
+// 그 뒤에 적용해야 수신 표정이 남는다.
+[DefaultExecutionOrder(ExecutionOrder)]
 public class iFacialMocapAnimator : MonoBehaviour
 {
+    public const int ExecutionOrder = 11100;
+
     // iFacialMocap 머리 각도는 도 단위로 오므로 기본 감도는 1배다.
     private const float DefaultHeadSensitivity = 1f;
     // 원본 각도를 반전 없이 쓰면 고개 좌우·위아래·기울이기가 모두 퍼포머와 같은 쪽으로 움직인다(실기기 측정).

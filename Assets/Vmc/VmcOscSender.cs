@@ -4,7 +4,8 @@ using System.Net;
 using System.Net.Sockets;
 using UnityEngine;
 
-[DefaultExecutionOrder(600)]
+// 아바타 적용(iFacialMocapAnimator) 뒤의 최종 자세를 보내야 하므로 더 늦게 실행한다.
+[DefaultExecutionOrder(iFacialMocapAnimator.ExecutionOrder + 100)]
 [RequireComponent(typeof(iFacialMocapAnimator))]
 public sealed class VmcOscSender : MonoBehaviour
 {

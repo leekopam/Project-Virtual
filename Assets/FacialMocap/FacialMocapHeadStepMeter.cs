@@ -1,8 +1,8 @@
 using UnityEngine;
 
 // 손실 내성 기준(PRD 3단계)의 비교 지표: 프레임 사이 머리 회전 변화의 최댓값(도).
-// 아바타 적용(iFacialMocapAnimator, 실행 순서 500) 뒤에 재야 하므로 실행 순서를 더 늦게 둔다.
-[DefaultExecutionOrder(600)]
+// 아바타 적용(iFacialMocapAnimator) 뒤에 재야 하므로 실행 순서를 더 늦게 둔다.
+[DefaultExecutionOrder(iFacialMocapAnimator.ExecutionOrder + 100)]
 public sealed class FacialMocapHeadStepMeter : MonoBehaviour
 {
     [Tooltip("측정할 머리 뼈")]
