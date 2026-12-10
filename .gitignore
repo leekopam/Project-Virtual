@@ -98,3 +98,6 @@ PhotonAppSettings.asset.meta
 /Tools/DemoVideo/node_modules/
 /Tools/DemoVideo/out/
 /Tools/DemoVideo/public/session/
+
+# MediaPipeUnityPlugin(290MB, 웹캠 얼굴 추적): 릴리스 묶음을 Packages/에 풀어 로컬 사용, 없으면 웹캠 코드가 꺼진다
+/Packages/com.github.homuler.mediapipe/

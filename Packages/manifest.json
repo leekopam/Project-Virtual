@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "com.coplaydev.unity-mcp": "https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#v9.6.8",
+    "com.hecomi.ulipsync": "3.1.5",
     "com.unity.cinemachine": "3.1.7",
     "com.unity.collab-proxy": "2.10.2",
     "com.unity.feature.development": "1.0.1",
@@ -42,6 +43,17 @@
     "com.unity.modules.video": "1.0.0",
     "com.unity.modules.vr": "1.0.0",
     "com.unity.modules.wind": "1.0.0",
-    "com.unity.modules.xr": "1.0.0"
-  }
+    "com.unity.modules.xr": "1.0.0",
+    "jp.keijiro.klak.spout": "2.0.6"
+  },
+  "scopedRegistries": [
+    {
+      "name": "npmjs",
+      "url": "https://registry.npmjs.com",
+      "scopes": [
+        "com.hecomi",
+        "jp.keijiro"
+      ]
+    }
+  ]
 }
