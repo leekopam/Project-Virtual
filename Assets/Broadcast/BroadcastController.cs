@@ -8,7 +8,7 @@ public sealed class BroadcastController : MonoBehaviour
     {
         Skybox,
         SolidColor,
-        Transparent, // Spout 등으로 아바타만 합성할 때(알파 0)
+        Transparent, // Spout로 OBS에 아바타만 합성할 때(알파 0). 창 자체는 투명해지지 않는다
     }
 
     private const string HotkeyLayerName = FacialMocapExpressionLayers.HotkeyLayer;
@@ -97,6 +97,12 @@ public sealed class BroadcastController : MonoBehaviour
             return;
         }
 
+        if (hotkey.Kind == BroadcastHotkeyKind.ToggleStats)
+        {
+            showStats = !showStats;
+            return;
+        }
+
         if (hotkey.Kind == BroadcastHotkeyKind.Interaction)
         {
             if (interactionPlayer != null) interactionPlayer.Play((AvatarInteractionKind)hotkey.Index);
@@ -169,6 +175,6 @@ public sealed class BroadcastController : MonoBehaviour
             : BroadcastExpressionPresets.All[activeExpression].Label;
         int cameraNumber = cameraRig != null ? cameraRig.CurrentIndex + 1 : 0;
         GUI.Label(StatsRect,
-            $"fps {smoothedFps:0} / 상한 {cap} · 표정 {expression}(F1~F4) · 카메라 {cameraNumber}(1~3) · 던지기 T · 쓰다듬기 Y", statsStyle);
+            $"fps {smoothedFps:0} / 상한 {cap} · 표정 {expression}(F1~F4) · 카메라 {cameraNumber}(1~3) · 던지기 T · 쓰다듬기 Y · 통계 F12", statsStyle);
     }
 }

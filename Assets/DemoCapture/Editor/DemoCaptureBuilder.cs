@@ -61,7 +61,7 @@ public static class DemoCaptureBuilder
         return arguments[index + 1];
     }
 
-    // 실시간 수신기는 끄고(다른 컴포넌트는 유지) 재생기를 표정 공급원으로 연결한다.
+    // 실시간 수신기·마이크 립싱크는 끄고(다른 컴포넌트는 유지) 재생기를 표정 공급원으로 연결한다.
     private static void CreateCaptureScene()
     {
         if (!AssetDatabase.IsValidFolder(TempFolder)) AssetDatabase.CreateFolder("Assets", "DemoCaptureTemp");
@@ -72,6 +72,12 @@ public static class DemoCaptureBuilder
 
         var liveReceiver = UnityEngine.Object.FindObjectOfType<UDPReceiver>();
         if (liveReceiver != null) liveReceiver.enabled = false;
+
+        // 캡처는 녹화 재생만으로 같은 결과가 나와야 하므로 마이크 립싱크를 끈다(입력 끊김 구간에서 주변 소리로 입이 움직이지 않게).
+        var lipSync = UnityEngine.Object.FindObjectOfType<BroadcastLipSync>();
+        if (lipSync != null) lipSync.gameObject.SetActive(false);
+        var spout = UnityEngine.Object.FindObjectOfType<Klak.Spout.SpoutSender>();
+        if (spout != null) spout.gameObject.SetActive(false); // 캡처 실행 파일은 다른 프로그램으로 화면을 내보내지 않는다
 
         var replayer = new GameObject("DemoReplayer").AddComponent<FacialMocapPacketReplayer>();
         animator.packetSource = replayer;

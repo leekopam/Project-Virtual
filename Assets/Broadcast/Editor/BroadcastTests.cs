@@ -13,6 +13,7 @@ public class BroadcastTests
         Assert.That(BroadcastHotkeys.Resolve(KeyCode.Alpha3).Kind, Is.EqualTo(BroadcastHotkeyKind.Camera));
         Assert.That(BroadcastHotkeys.Resolve(KeyCode.Alpha3).Index, Is.EqualTo(2));
         Assert.That(BroadcastHotkeys.Resolve(KeyCode.A).Kind, Is.EqualTo(BroadcastHotkeyKind.None));
+        Assert.That(BroadcastHotkeys.Resolve(KeyCode.F12).Kind, Is.EqualTo(BroadcastHotkeyKind.ToggleStats));
 
         var expressionIndices = BroadcastHotkeys.Keys.Select(BroadcastHotkeys.Resolve)
             .Where(h => h.Kind == BroadcastHotkeyKind.Expression).Select(h => h.Index).ToList();

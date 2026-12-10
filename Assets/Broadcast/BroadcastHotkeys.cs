@@ -8,6 +8,7 @@ public enum BroadcastHotkeyKind
     ClearExpression,
     Camera,
     Interaction, // Index는 AvatarInteractionKind 값
+    ToggleStats, // Spout(게임 화면 캡처)로 OBS에 보낼 때 통계 글자를 숨긴다
 }
 
 public readonly struct BroadcastHotkey
@@ -22,7 +23,7 @@ public readonly struct BroadcastHotkey
     }
 }
 
-// 방송 핫키 표: F1~F3 표정, F4 표정 끄기, 1~3 카메라, T 소품 던지기, Y 쓰다듬기. 키 → 동작 해석만 하고 실행은 컨트롤러가 한다.
+// 방송 핫키 표: F1~F3 표정, F4 표정 끄기, 1~3 카메라, T 소품 던지기, Y 쓰다듬기, F12 통계 표시. 키 → 동작 해석만 하고 실행은 컨트롤러가 한다.
 public static class BroadcastHotkeys
 {
     public const int NoExpression = -1;
@@ -38,6 +39,7 @@ public static class BroadcastHotkeys
         [KeyCode.Alpha3] = new BroadcastHotkey(BroadcastHotkeyKind.Camera, 2),
         [KeyCode.T] = new BroadcastHotkey(BroadcastHotkeyKind.Interaction, (int)AvatarInteractionKind.Throw),
         [KeyCode.Y] = new BroadcastHotkey(BroadcastHotkeyKind.Interaction, (int)AvatarInteractionKind.Pet),
+        [KeyCode.F12] = new BroadcastHotkey(BroadcastHotkeyKind.ToggleStats, 0),
     };
 
     public static IEnumerable<KeyCode> Keys => Map.Keys;
