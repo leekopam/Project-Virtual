@@ -62,6 +62,11 @@ MMD 모델 변환에는 `MMD4Mecanim Beta 2020/01/05`를 사용합니다.
 
 MMD 모델과 모션을 사용하기 전에 각 배포자의 이용 규약을 반드시 확인해야 합니다.
 
+### Photon Fusion 2 SDK (3단계 동기화)
+
+1. Photon 대시보드에서 `photon-fusion-2.1.4-stable` Unity 패키지를 내려받아 임포트합니다(`Assets/Photon`, Git 제외).
+2. 대시보드에서 Fusion App ID를 발급해 `PhotonAppSettings.asset`에 넣습니다. 이 파일은 App ID 노출을 막기 위해 Git에서 제외됩니다.
+
 ## Git에 포함하지 않는 로컬 에셋
 
 - `Assets/MMD4Mecanim`: 배포자가 공개 저장소 재배포를 금지한 변환 도구
@@ -69,6 +74,7 @@ MMD 모델과 모션을 사용하기 전에 각 배포자의 이용 규약을 �
 - `Assets/Materials`: MMD4Mecanim이 모델 변환 중 생성한 머티리얼
 - `Assets/YYB Hatsune Miku_default_1.0ver*`: YYB 미쿠 PMX와 MMD4Mecanim 변환 결과
 - `Recordings/`: 표정 패킷 녹화 파일(`sample.txt` 제외)
+- `Assets/Photon`: Photon Fusion 2 SDK(재배포 조건 미확인, 로컬 임포트)
 - `PhotonAppSettings.asset`: Photon App ID 설정(공개 저장소 노출 방지)
 
 YYB 미쿠는 원본 배포본의 Readme와 이용 규약을 로컬에서 보관하고 준수해야 합니다. 현재 저장소에는 원본 이용 규약이 포함되어 있지 않으므로 모델과 변환 결과를 재배포하지 않습니다.

@@ -79,3 +79,7 @@ PhotonAppSettings.asset.meta
 # 표정 패킷 녹화 파일(샘플만 커밋)
 /Recordings/*
 !/Recordings/sample.txt
+
+# Photon Fusion 2 SDK(재배포 조건 미확인·17MB): README 안내대로 로컬 임포트
+/Assets/Photon/
+/Assets/Photon.meta
