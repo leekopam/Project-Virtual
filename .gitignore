@@ -83,3 +83,11 @@ PhotonAppSettings.asset.meta
 # Photon Fusion 2 SDK(재배포 조건 미확인·17MB): README 안내대로 로컬 임포트
 /Assets/Photon/
 /Assets/Photon.meta
+
+# Fusion SDK 유무에 따라 FusionSdkDefine이 기기마다 만드는 컴파일 정의 파일
+/Assets/csc.rsp
+/Assets/csc.rsp.meta
+
+# 네트워크 확인 씬 메뉴가 만드는 임시 에셋
+/Assets/NetworkSmokeTemp/
+/Assets/NetworkSmokeTemp.meta

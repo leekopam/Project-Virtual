@@ -1,3 +1,5 @@
+// Fusion SDK가 있을 때만 컴파일한다(FusionSdkDefine 참고).
+#if PROJECT_VIRTUAL_FUSION
 using GameMode = Fusion.GameMode;
 using NUnit.Framework;
 
@@ -18,4 +20,13 @@ public class FacialMocapNetworkSessionTests
         Assert.That(FacialMocapNetworkSession.ResolveMode(new[] { "app.exe", "-fusion-mode" }, GameMode.Client), Is.EqualTo(GameMode.Client));
         Assert.That(FacialMocapNetworkSession.ResolveMode(null, GameMode.Host), Is.EqualTo(GameMode.Host));
     }
+
+    [Test]
+    public void IsLiveSourceRequested_OnlyForLiveValue()
+    {
+        Assert.That(FacialMocapNetworkSession.IsLiveSourceRequested(new[] { "app.exe", "-mocap-source", "LIVE" }), Is.True);
+        Assert.That(FacialMocapNetworkSession.IsLiveSourceRequested(new[] { "app.exe", "-mocap-source", "replay" }), Is.False);
+        Assert.That(FacialMocapNetworkSession.IsLiveSourceRequested(new[] { "app.exe" }), Is.False);
+    }
 }
+#endif

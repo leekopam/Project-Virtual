@@ -1,3 +1,5 @@
+// Fusion SDK가 있을 때만 컴파일한다(FusionSdkDefine 참고).
+#if PROJECT_VIRTUAL_FUSION
 using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
@@ -69,3 +71,4 @@ public sealed class FacialMocapNetworkAvatar : NetworkBehaviour
         remoteApplier.Apply(remoteTargets, angles, Time.deltaTime, animator.smoothing);
     }
 }
+#endif
