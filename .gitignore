@@ -71,3 +71,7 @@ ExportedObj/
 # 운영체제가 생성하는 파일
 .DS_Store
 Thumbs.db
+
+# Photon App ID가 담긴 설정 파일(공개 저장소 노출 방지)
+PhotonAppSettings.asset
+PhotonAppSettings.asset.meta
