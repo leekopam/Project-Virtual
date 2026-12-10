@@ -9,6 +9,7 @@ public class UDPReceiverEditor : Editor
         DrawDefaultInspector();
 
         UDPReceiver receiver = (UDPReceiver)target;
+        UdpReceiveSnapshot snapshot = receiver.Diagnostics.TakeSnapshot(Time.realtimeSinceStartup);
 
         EditorGUILayout.Space();
         EditorGUILayout.LabelField("수신 제어", EditorStyles.boldLabel);
@@ -51,29 +52,29 @@ public class UDPReceiverEditor : Editor
         EditorGUILayout.Space();
         EditorGUILayout.LabelField("실시간 진단", EditorStyles.boldLabel);
         EditorGUILayout.HelpBox(
-            $"{receiver.CurrentStatus}\n{receiver.StatusDetail}",
-            GetStatusMessageType(receiver.ReceiveState));
+            $"{snapshot.StatusText}\n{snapshot.StatusDetail}",
+            GetStatusMessageType(snapshot.State));
 
-        DrawValue("최근 패킷 상태", receiver.IsReceivingPackets ? "정상" : "없음");
-        DrawValue("송신 IP", receiver.SenderIPAddress);
-        DrawValue("잠긴 송신 IP", receiver.LockedSenderIPAddress);
-        DrawValue("최근 수신 시각", receiver.LastReceivedAt);
+        DrawValue("최근 패킷 상태", snapshot.IsReceiving ? "정상" : "없음");
+        DrawValue("송신 IP", snapshot.SenderIPAddress);
+        DrawValue("잠긴 송신 IP", snapshot.LockedSenderIPAddress);
+        DrawValue("최근 수신 시각", snapshot.LastReceivedAt);
         DrawValue(
             "마지막 패킷 이후",
-            float.IsPositiveInfinity(receiver.SecondsSinceLastPacket)
+            float.IsPositiveInfinity(snapshot.SecondsSinceLastPacket)
                 ? "수신 기록 없음"
-                : $"{receiver.SecondsSinceLastPacket:0.000}초");
-        DrawValue("초당 패킷 수", $"{receiver.PacketsPerSecond:0.0} PPS");
-        DrawValue("누적 수신", receiver.TotalReceivedPackets.ToString());
-        DrawValue("누적 적용", receiver.TotalAppliedPackets.ToString());
-        DrawValue("누적 무시", receiver.TotalIgnoredPackets.ToString());
-        DrawValue("잘못된 패킷", receiver.TotalInvalidPackets.ToString());
-        DrawValue("최신 프레임 대체", receiver.TotalSupersededPackets.ToString());
-        DrawValue("시작 요청 상태", receiver.StreamingRequestStatus);
-        DrawValue("최근 시작 요청", receiver.LastStreamingRequestAt);
-        DrawValue("누적 시작 요청", receiver.TotalStreamingRequests.ToString());
-        if (receiver.SenderWarning != "없음")
-            EditorGUILayout.HelpBox(receiver.SenderWarning, MessageType.Warning);
+                : $"{snapshot.SecondsSinceLastPacket:0.000}초");
+        DrawValue("초당 패킷 수", $"{snapshot.PacketsPerSecond:0.0} PPS");
+        DrawValue("누적 수신", snapshot.TotalReceivedPackets.ToString());
+        DrawValue("누적 적용", snapshot.TotalAppliedPackets.ToString());
+        DrawValue("누적 무시", snapshot.TotalIgnoredPackets.ToString());
+        DrawValue("잘못된 패킷", snapshot.TotalInvalidPackets.ToString());
+        DrawValue("최신 프레임 대체", snapshot.TotalSupersededPackets.ToString());
+        DrawValue("시작 요청 상태", snapshot.StreamingRequestStatus);
+        DrawValue("최근 시작 요청", snapshot.LastStreamingRequestAt);
+        DrawValue("누적 시작 요청", snapshot.TotalStreamingRequests.ToString());
+        if (snapshot.SenderWarning != "없음")
+            EditorGUILayout.HelpBox(snapshot.SenderWarning, MessageType.Warning);
 
         if (Application.isPlaying)
             Repaint();

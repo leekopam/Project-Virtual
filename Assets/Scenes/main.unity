@@ -307,6 +307,7 @@ MonoBehaviour:
   eyeSensitivity: 1
   eyeRotationLimit: {x: 25, y: 35, z: 15}
   trackingSmoothingSpeed: 12
+  receiver: {fileID: 1991374956}
   faceMeshRenderer: {fileID: 0}
   headBone: {fileID: 0}
   leftEyeBone: {fileID: 0}

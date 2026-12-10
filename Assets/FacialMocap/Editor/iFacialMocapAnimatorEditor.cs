@@ -10,14 +10,16 @@ public class iFacialMocapAnimatorEditor : Editor
 
         iFacialMocapAnimator animator = (iFacialMocapAnimator)target;
 
+        FacialMocapCalibrationStatus calibration = animator.Calibration;
+
         EditorGUILayout.Space();
         EditorGUILayout.LabelField("캘리브레이션 상태", EditorStyles.boldLabel);
-        EditorGUILayout.LabelField("현재 상태", animator.CalibrationStatus);
-        EditorGUILayout.LabelField("최근 보정 시각", animator.LastCalibrationAt);
-        EditorGUILayout.LabelField("저장 상태", animator.CalibrationSaveStatus);
-        EditorGUILayout.LabelField("최근 저장 시각", animator.LastCalibrationSavedAt);
-        EditorGUILayout.LabelField("불러오기 상태", animator.CalibrationLoadStatus);
-        EditorGUILayout.LabelField("최근 불러오기 시각", animator.LastCalibrationLoadedAt);
+        EditorGUILayout.LabelField("현재 상태", calibration.Status);
+        EditorGUILayout.LabelField("최근 보정 시각", calibration.LastCalibratedAt);
+        EditorGUILayout.LabelField("저장 상태", calibration.SaveStatus);
+        EditorGUILayout.LabelField("최근 저장 시각", calibration.LastSavedAt);
+        EditorGUILayout.LabelField("불러오기 상태", calibration.LoadStatus);
+        EditorGUILayout.LabelField("최근 불러오기 시각", calibration.LastLoadedAt);
 
         if (!Application.isPlaying)
         {
