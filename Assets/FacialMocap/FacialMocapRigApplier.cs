@@ -147,7 +147,8 @@ public sealed class FacialMocapRigApplier
     // "00.이름" 형태의 접두를 벗긴 이름으로도 찾을 수 있게 색인한다.
     private static Dictionary<string, int> BuildBlendShapeIndices(SkinnedMeshRenderer faceMesh)
     {
-        var indices = new Dictionary<string, int>();
+        // Perfect Sync 모델마다 대소문자 표기가 달라(eyeBlinkLeft, EyeBlinkLeft) 대소문자를 구분하지 않는다.
+        var indices = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         if (faceMesh == null || faceMesh.sharedMesh == null) return indices;
 
         Mesh mesh = faceMesh.sharedMesh;
