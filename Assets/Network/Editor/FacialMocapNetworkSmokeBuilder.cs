@@ -177,6 +177,7 @@ public static class FacialMocapNetworkSmokeBuilder
         var report = sessionObject.AddComponent<FacialMocapNetworkSmokeReport>();
         report.overlay = overlay;
         report.replayer = replayer;
+        sessionObject.AddComponent<DemoCaptureRecorder>(); // -capture-out을 줄 때만 화면을 저장한다(시연 영상용).
 
         CreateCameraRig();
         EditorSceneManager.SaveScene(scene, ScenePath);
