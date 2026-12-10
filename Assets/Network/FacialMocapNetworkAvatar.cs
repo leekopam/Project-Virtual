@@ -8,6 +8,8 @@ using UnityEngine;
 // 같은 아바타 프리팹에 iFacialMocapAnimator와 함께 붙인다. 호스트는 애니메이터가 iFacialMocap을 받아 적용하고,
 // 클라이언트는 애니메이터를 끄고 받은 프레임을 같은 One Euro 필터로 적용한다.
 // ponytail: 받은 쪽 끊김 흡수는 Fusion 보간 대신 기존 One Euro 필터를 재사용한다. 손실 내성 기준을 못 넘으면 보간 버퍼로 교체한다.
+// VRM 1.0 런타임(Vrm10Instance)이 LateUpdate에서 표정·눈 뼈를 덮어쓰므로 받은 값 적용은 애니메이터와 같은 순서 값, 즉 VRM(11000) 뒤에 한다.
+[DefaultExecutionOrder(iFacialMocapAnimator.ExecutionOrder)]
 public sealed class FacialMocapNetworkAvatar : NetworkBehaviour
 {
     [Tooltip("같은 아바타의 iFacialMocapAnimator. 호스트에서는 값 출처, 클라이언트에서는 뼈·메시·필터 설정 출처로 쓴다.")]
@@ -18,6 +20,8 @@ public sealed class FacialMocapNetworkAvatar : NetworkBehaviour
     private readonly Dictionary<string, float> remoteTargets = new Dictionary<string, float>();
     private FacialMocapRigApplier remoteApplier;
     private IReadOnlyList<string> remoteAvatarNames;
+    private FacialMocapRigAngles remoteAngles;
+    private bool hasRemoteFrame;
 
     // 시청 클라이언트가 마지막으로 받은 머리 각도(접속 검증 로그용)
     public Vector3 LastReceivedHead { get; private set; }
@@ -68,7 +72,15 @@ public sealed class FacialMocapNetworkAvatar : NetworkBehaviour
         remoteTargets.Clear();
         for (int index = 0; index < weights.Length; index++)
             remoteTargets[remoteAvatarNames[index]] = weights[index];
-        remoteApplier.Apply(remoteTargets, angles, Time.deltaTime, animator.smoothing);
+        remoteAngles = angles;
+        hasRemoteFrame = true;
+    }
+
+    // Render는 VRM 런타임보다 먼저 불릴 수 있어 해독만 하고, 실제 적용은 VRM 뒤 LateUpdate에서 한다.
+    private void LateUpdate()
+    {
+        if (remoteApplier == null || !hasRemoteFrame) return;
+        remoteApplier.Apply(remoteTargets, remoteAngles, Time.deltaTime, animator.smoothing);
     }
 }
 #endif

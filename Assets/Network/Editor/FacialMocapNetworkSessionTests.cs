@@ -5,6 +5,15 @@ using NUnit.Framework;
 
 public class FacialMocapNetworkSessionTests
 {
+    // 시청 클라이언트도 VRM 런타임(표정·눈 덮어쓰기) 뒤에 받은 값을 적용해야 한다.
+    [Test]
+    public void NetworkAvatarAppliesAfterVrmRuntime()
+    {
+        int OrderOf(System.Type type) =>
+            ((UnityEngine.DefaultExecutionOrder)System.Attribute.GetCustomAttribute(type, typeof(UnityEngine.DefaultExecutionOrder)))?.order ?? 0;
+        Assert.Greater(OrderOf(typeof(FacialMocapNetworkAvatar)), OrderOf(typeof(UniVRM10.Vrm10Instance)));
+    }
+
     [Test]
     public void ResolveMode_UsesClientArgument()
     {

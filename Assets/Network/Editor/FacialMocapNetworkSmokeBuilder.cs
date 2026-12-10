@@ -10,13 +10,14 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-// 네트워크 확인용 씬·빌드를 만든다. 모델 없이 동작하도록 머리 상자와 jawOpen 표정 하나만 있는 대체 아바타,
-// 카메라 3대, 화면 통계, 합성 녹화를 쓴다. 표정 이름은 ARKit 체계를 그대로 써서 실제 매핑 경로를 거친다.
+// 네트워크 확인용 씬·빌드를 만든다. 모델 파일(Git 제외)이 있으면 main 씬 아바타를 그대로 복사해 쓰고,
+// 없으면 머리 상자와 jawOpen 표정 하나만 있는 대체 아바타를 쓴다. 카메라 3대, 화면 통계, 합성 녹화를 쓴다. 표정 이름은 ARKit 체계를 그대로 써서 실제 매핑 경로를 거친다.
 // 배치 빌드: Unity.exe -batchmode -projectPath . -executeMethod FacialMocapNetworkSmokeBuilder.Build -smoke-output <폴더>
 // 에디터: Tools > Project-Virtual > 네트워크 확인 씬 만들기 (Assets/NetworkSmokeTemp, Git 제외)
 public static class FacialMocapNetworkSmokeBuilder
 {
     private const string TempFolder = "Assets/NetworkSmokeTemp";
+    private const string MainScenePath = "Assets/Scenes/main.unity";
     private const string ScenePath = TempFolder + "/NetworkSmoke.unity";
     private const string PrefabPath = TempFolder + "/SmokeAvatar.prefab";
     private const string MouthMeshPath = TempFolder + "/SmokeMouth.asset";
@@ -29,6 +30,7 @@ public static class FacialMocapNetworkSmokeBuilder
     private const float HeadYawCycleSeconds = 4f;
     private const float JawCycleSeconds = 2f;
     private const float HeadHeight = 1.5f;
+    private const float ModelFaceAboveHeadBone = 0.07f; // VRM 머리 뼈는 목 쪽에 있어 얼굴 중심은 조금 위다
     private const float CameraBlendSeconds = 0.8f;
     private const float JawCenterWeight = 50f;
     private const float JawSwingWeight = 50f;
@@ -80,6 +82,8 @@ public static class FacialMocapNetworkSmokeBuilder
     [MenuItem("Tools/Project-Virtual/네트워크 확인 씬 만들기")]
     public static void CreateForEditor()
     {
+        // main 씬을 열어 아바타를 복사하므로 저장하지 않은 씬 변경이 사라지지 않게 먼저 묻는다.
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         if (AssetDatabase.IsValidFolder(TempFolder)) AssetDatabase.DeleteAsset(TempFolder);
         CreateSceneAssets();
         WriteSyntheticRecording(FacialMocapRecordingFiles.Folder);
@@ -90,9 +94,9 @@ public static class FacialMocapNetworkSmokeBuilder
     private static void CreateSceneAssets()
     {
         AssetDatabase.CreateFolder("Assets", "NetworkSmokeTemp");
-        NetworkObject prefab = CreateAvatarPrefab();
+        NetworkObject prefab = CreateAvatarPrefab(out float faceHeight);
         NetworkProjectConfigUtilities.RebuildPrefabTable();
-        CreateScene(prefab);
+        CreateScene(prefab, faceHeight);
     }
 
     private static string ReadOutputFolder()
@@ -103,7 +107,51 @@ public static class FacialMocapNetworkSmokeBuilder
         return hasValue ? arguments[index + 1] : Path.Combine(Path.GetTempPath(), "NetworkSmoke");
     }
 
-    private static NetworkObject CreateAvatarPrefab()
+    private static NetworkObject CreateAvatarPrefab(out float faceHeight)
+    {
+        GameObject root = TryCopyMainSceneAvatar(out faceHeight);
+        if (root == null)
+        {
+            root = CreateBoxAvatar();
+            faceHeight = HeadHeight;
+        }
+
+        var animator = root.GetComponent<iFacialMocapAnimator>();
+        root.AddComponent<NetworkObject>();
+        var networkAvatar = root.AddComponent<FacialMocapNetworkAvatar>();
+        networkAvatar.animator = animator;
+        root.AddComponent<FacialMocapCameraDirector>();
+
+        GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+        Object.DestroyImmediate(root);
+        return saved.GetComponent<NetworkObject>();
+    }
+
+    // main 씬 아바타(VRM 모델, 씬에서 바꾼 메시 표시 상태 포함)를 복사한다. 모델 파일이 없으면 null.
+    private static GameObject TryCopyMainSceneAvatar(out float faceHeight)
+    {
+        faceHeight = 0f;
+        EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
+        var source = Object.FindObjectOfType<iFacialMocapAnimator>();
+        bool hasModel = source != null && source.headBone != null && source.faceMeshRenderer != null;
+        if (!hasModel)
+        {
+            Debug.Log("[SmokeBuilder] main 씬에 모델이 없어 대체 아바타를 씁니다.");
+            return null;
+        }
+
+        GameObject copy = Object.Instantiate(source.gameObject);
+        copy.name = "ModelAvatar";
+        // 카메라가 +Z 쪽에서 원점을 보므로 모델 정면(+Z)을 그대로 둔다.
+        copy.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        var animator = copy.GetComponent<iFacialMocapAnimator>();
+        animator.packetSource = null; // 세션이 생성 시 호스트 입력을 연결한다
+        faceHeight = animator.headBone.position.y + ModelFaceAboveHeadBone;
+        Debug.Log($"[SmokeBuilder] main 씬 모델을 아바타로 씁니다(얼굴 높이 {faceHeight:F2}m).");
+        return copy;
+    }
+
+    private static GameObject CreateBoxAvatar()
     {
         var root = new GameObject("SmokeAvatar");
         AddVisual(PrimitiveType.Capsule, root.transform, BodyPosition, BodyScale);
@@ -112,18 +160,11 @@ public static class FacialMocapNetworkSmokeBuilder
         head.localPosition = new Vector3(0f, HeadHeight, 0f);
         AddVisual(PrimitiveType.Cube, head, Vector3.zero, HeadScale);
 
-        root.AddComponent<NetworkObject>();
         var animator = root.AddComponent<iFacialMocapAnimator>();
         animator.headBone = head;
         animator.faceMeshRenderer = CreateMouth(head);
         animator.enableIdleMotion = false;
-        var networkAvatar = root.AddComponent<FacialMocapNetworkAvatar>();
-        networkAvatar.animator = animator;
-        root.AddComponent<FacialMocapCameraDirector>();
-
-        GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
-        Object.DestroyImmediate(root);
-        return saved.GetComponent<NetworkObject>();
+        return root;
     }
 
     private static void AddVisual(PrimitiveType type, Transform parent, Vector3 localPosition, Vector3 localScale)
@@ -157,7 +198,7 @@ public static class FacialMocapNetworkSmokeBuilder
         return renderer;
     }
 
-    private static void CreateScene(NetworkObject avatarPrefab)
+    private static void CreateScene(NetworkObject avatarPrefab, float faceHeight)
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
@@ -179,12 +220,14 @@ public static class FacialMocapNetworkSmokeBuilder
         report.replayer = replayer;
         sessionObject.AddComponent<DemoCaptureRecorder>(); // -capture-out을 줄 때만 화면을 저장한다(시연 영상용).
 
-        CreateCameraRig();
+        CreateCameraRig(faceHeight);
         EditorSceneManager.SaveScene(scene, ScenePath);
     }
 
-    private static void CreateCameraRig()
+    // 카메라 구도는 대체 아바타 얼굴 높이 기준이라 실제 얼굴 높이만큼 위아래로 옮긴다.
+    private static void CreateCameraRig(float faceHeight)
     {
+        var heightShift = new Vector3(0f, faceHeight - HeadHeight, 0f);
         Camera mainCamera = Camera.main;
         var brain = mainCamera.gameObject.AddComponent<CinemachineBrain>();
         brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, CameraBlendSeconds);
@@ -195,7 +238,7 @@ public static class FacialMocapNetworkSmokeBuilder
         {
             var shot = new GameObject($"Camera{i + 1}").AddComponent<CinemachineCamera>();
             shot.transform.SetParent(rig.transform, false);
-            shot.transform.position = CameraShots[i].position;
+            shot.transform.position = CameraShots[i].position + heightShift;
             shot.transform.rotation = Quaternion.LookRotation(CameraShots[i].lookAt - CameraShots[i].position);
             shot.Priority = i == 0 ? FacialMocapCameraRig.ActivePriority : FacialMocapCameraRig.InactivePriority;
             rig.cameras[i] = shot;
