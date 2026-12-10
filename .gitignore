@@ -93,3 +93,8 @@ PhotonAppSettings.asset.meta
 /Assets/NetworkSmokeTemp.meta
 /Assets/DemoCaptureTemp/
 /Assets/DemoCaptureTemp.meta
+
+# 시연 영상 편집 도구의 설치물·캡처 원본·렌더 결과(로컬 전용)
+/Tools/DemoVideo/node_modules/
+/Tools/DemoVideo/out/
+/Tools/DemoVideo/public/session/
