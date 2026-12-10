@@ -130,6 +130,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: -4357814224440744865, guid: e7da7b13fc316f440ab5152f9a5f5c93, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: -1728013695380148634, guid: e7da7b13fc316f440ab5152f9a5f5c93, type: 3}
       propertyPath: m_Name
       value: Zonko_VRM_221128_ps
