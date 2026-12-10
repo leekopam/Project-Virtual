@@ -7,13 +7,11 @@ using UnityEngine;
 
 // Fusion Host 세션을 시작하고, 호스트는 아바타를 생성해 자기 표정 공급원(UDPReceiver 또는 재생기)에 연결한다.
 // 실행 인자 "-fusion-mode client"로 같은 빌드를 시청 클라이언트로 띄우고,
-// "-mocap-source live"로 호스트 입력을 녹화 재생 대신 iPhone 실시간 수신으로 바꿀 수 있다.
+// "-mocap-source live|webcam"으로 호스트 입력을 녹화 재생 대신 iPhone 실시간 수신·웹캠 얼굴 추적으로 바꿀 수 있다.
 public sealed class FacialMocapNetworkSession : MonoBehaviour
 {
     private const string ModeArgument = "-fusion-mode";
     private const string ClientModeValue = "client";
-    private const string SourceArgument = "-mocap-source";
-    private const string LiveSourceValue = "live";
     private const int ClientJoinAttempts = 5;
     private const int ClientRetryDelayMilliseconds = 3000;
 
@@ -25,6 +23,9 @@ public sealed class FacialMocapNetworkSession : MonoBehaviour
 
     [Tooltip("\"-mocap-source live\" 인자로 고르는 실시간 수신기(UDPReceiver). 포트 충돌을 막기 위해 꺼진 객체에 두면 고를 때 켠다.")]
     public MonoBehaviour livePacketSource;
+
+    [Tooltip("\"-mocap-source webcam\" 인자로 고르는 웹캠 얼굴 추적(WebcamFaceSource). 꺼진 객체에 두면 고를 때 켠다.")]
+    public MonoBehaviour webcamPacketSource;
 
     [Tooltip("실행 인자가 없을 때의 시작 방식")]
     public GameMode defaultMode = GameMode.Host;
@@ -98,7 +99,7 @@ public sealed class FacialMocapNetworkSession : MonoBehaviour
 
     public static bool IsLiveSourceRequested(string[] arguments)
     {
-        return string.Equals(ArgumentValue(arguments, SourceArgument), LiveSourceValue, StringComparison.OrdinalIgnoreCase);
+        return FacialMocapInputArguments.Requested(arguments) == FacialMocapInputKind.Live;
     }
 
     private static string ArgumentValue(string[] arguments, string name)
@@ -110,18 +111,29 @@ public sealed class FacialMocapNetworkSession : MonoBehaviour
 
     private void UseLiveSourceIfRequested()
     {
-        if (!IsLiveSourceRequested(Environment.GetCommandLineArgs())) return;
-        if (livePacketSource == null)
+        FacialMocapInputKind requested = FacialMocapInputArguments.Requested(Environment.GetCommandLineArgs());
+        if (requested == FacialMocapInputKind.Default) return;
+
+        bool isWebcam = requested == FacialMocapInputKind.Webcam;
+        MonoBehaviour chosen = isWebcam ? webcamPacketSource : livePacketSource;
+        if (chosen == null)
         {
-            Debug.LogError("[NetworkSession] 실시간 수신기가 지정되지 않아 녹화 재생을 계속 씁니다.");
+            Debug.LogError($"[NetworkSession] {(isWebcam ? "웹캠 얼굴 추적" : "실시간 수신기")}이 지정되지 않아 녹화 재생을 계속 씁니다.");
+            return;
+        }
+
+        chosen.gameObject.SetActive(true);
+        if (!chosen.isActiveAndEnabled)
+        {
+            // 웹캠 장치 없음 등으로 켜는 순간 실패하면 녹화 재생을 계속 쓴다.
+            Debug.LogError("[NetworkSession] 선택한 입력을 시작하지 못해 녹화 재생을 계속 씁니다.");
             return;
         }
 
         // 쓰지 않는 재생기를 꺼서 화면 손실률이 재생 값으로 표시되지 않게 한다.
         if (hostPacketSource != null) hostPacketSource.enabled = false;
-        livePacketSource.gameObject.SetActive(true);
-        hostPacketSource = livePacketSource;
-        Debug.Log("[NetworkSession] 호스트 입력: iPhone 실시간 수신");
+        hostPacketSource = chosen;
+        Debug.Log($"[NetworkSession] 호스트 입력: {(isWebcam ? "웹캠 얼굴 추적" : "iPhone 실시간 수신")}");
     }
 
     private void SpawnHostAvatar()

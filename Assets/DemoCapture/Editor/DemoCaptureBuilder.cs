@@ -79,6 +79,9 @@ public static class DemoCaptureBuilder
         var spout = UnityEngine.Object.FindObjectOfType<Klak.Spout.SpoutSender>();
         if (spout != null) spout.gameObject.SetActive(false); // 캡처 실행 파일은 다른 프로그램으로 화면을 내보내지 않는다
 
+        var inputSelector = UnityEngine.Object.FindObjectOfType<FacialMocapInputSelector>(true);
+        if (inputSelector != null) inputSelector.gameObject.SetActive(false); // 재생기 연결을 Awake에서 되돌리지 않게 한다
+
         var replayer = new GameObject("DemoReplayer").AddComponent<FacialMocapPacketReplayer>();
         animator.packetSource = replayer;
         new GameObject("DemoCaptureRecorder").AddComponent<DemoCaptureRecorder>();

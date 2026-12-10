@@ -205,6 +205,7 @@ public static class FacialMocapNetworkSmokeBuilder
         session.avatarPrefab = avatarPrefab;
         session.hostPacketSource = replayer;
         session.livePacketSource = liveReceiver;
+        session.webcamPacketSource = WebcamSceneSetup.CreateWebcamSource();
         var overlay = sessionObject.AddComponent<FacialMocapNetworkStatsOverlay>();
         overlay.session = session;
         overlay.replayer = replayer;
