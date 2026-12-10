@@ -15,12 +15,14 @@ public enum UdpReceiveState
 // 수신 상태·누적 카운터·표시 문자열을 관리한다. 수신 스레드와 메인 스레드 양쪽에서 갱신된다.
 public sealed class UdpReceiveDiagnostics
 {
+    private const string StoppedDetail = "수신이 중지되어 있습니다.";
+
     private readonly object syncRoot = new object();
     private readonly List<string> pendingWarnings = new List<string>();
     private string pendingFatalError;
 
     private UdpReceiveState state = UdpReceiveState.Stopped;
-    private string statusDetail = "수신이 중지되어 있습니다.";
+    private string statusDetail = StoppedDetail;
     private DateTime? lastReceivedUtc;
     private float lastReceivedRealtime = float.NegativeInfinity;
     private string lastSenderIPAddress = "수신 기록 없음";
@@ -130,6 +132,8 @@ public sealed class UdpReceiveDiagnostics
             pendingFatalError = null;
         }
 
+        state = UdpReceiveState.Stopped;
+        statusDetail = StoppedDetail;
         lastReceivedRealtime = float.NegativeInfinity;
         lastReceivedUtc = null;
         lastSenderIPAddress = "수신 기록 없음";
