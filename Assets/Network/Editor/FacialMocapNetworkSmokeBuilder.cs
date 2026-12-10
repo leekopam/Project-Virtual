@@ -5,7 +5,6 @@ using System.IO;
 using System.Text;
 using Fusion;
 using Fusion.Editor;
-using Unity.Cinemachine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -30,8 +29,6 @@ public static class FacialMocapNetworkSmokeBuilder
     private const float HeadYawCycleSeconds = 4f;
     private const float JawCycleSeconds = 2f;
     private const float HeadHeight = 1.5f;
-    private const float ModelFaceAboveHeadBone = 0.07f; // VRM 머리 뼈는 목 쪽에 있어 얼굴 중심은 조금 위다
-    private const float CameraBlendSeconds = 0.8f;
     private const float JawCenterWeight = 50f;
     private const float JawSwingWeight = 50f;
     private const float MouthOpenStretch = 3f;
@@ -40,14 +37,6 @@ public static class FacialMocapNetworkSmokeBuilder
     private static readonly Vector3 HeadScale = new Vector3(0.22f, 0.26f, 0.22f);
     private static readonly Vector3 MouthPosition = new Vector3(0f, -0.07f, 0.115f);
     private static readonly Vector3 MouthScale = new Vector3(0.1f, 0.025f, 0.02f);
-
-    // 정면 클로즈업, 상반신, 전신: (카메라 위치, 바라보는 지점)
-    private static readonly (Vector3 position, Vector3 lookAt)[] CameraShots =
-    {
-        (new Vector3(0f, 1.5f, 0.8f), new Vector3(0f, 1.48f, 0f)),
-        (new Vector3(0f, 1.35f, 1.8f), new Vector3(0f, 1.3f, 0f)),
-        (new Vector3(0f, 1.0f, 3.8f), new Vector3(0f, 0.9f, 0f)),
-    };
 
     public static void Build()
     {
@@ -121,6 +110,10 @@ public static class FacialMocapNetworkSmokeBuilder
         var networkAvatar = root.AddComponent<FacialMocapNetworkAvatar>();
         networkAvatar.animator = animator;
         root.AddComponent<FacialMocapCameraDirector>();
+        var player = root.GetComponent<AvatarInteractionPlayer>(); // main 씬 아바타를 복사했으면 이미 있다
+        if (player == null) player = root.AddComponent<AvatarInteractionPlayer>();
+        player.animator = animator;
+        root.AddComponent<FacialMocapInteractionDirector>().player = player;
 
         GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
         Object.DestroyImmediate(root);
@@ -146,7 +139,7 @@ public static class FacialMocapNetworkSmokeBuilder
         copy.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
         var animator = copy.GetComponent<iFacialMocapAnimator>();
         animator.packetSource = null; // 세션이 생성 시 호스트 입력을 연결한다
-        faceHeight = animator.headBone.position.y + ModelFaceAboveHeadBone;
+        faceHeight = animator.headBone.position.y + FacialMocapCameraRigFactory.ModelFaceAboveHeadBone;
         Debug.Log($"[SmokeBuilder] main 씬 모델을 아바타로 씁니다(얼굴 높이 {faceHeight:F2}m).");
         return copy;
     }
@@ -220,29 +213,8 @@ public static class FacialMocapNetworkSmokeBuilder
         report.replayer = replayer;
         sessionObject.AddComponent<DemoCaptureRecorder>(); // -capture-out을 줄 때만 화면을 저장한다(시연 영상용).
 
-        CreateCameraRig(faceHeight);
+        FacialMocapCameraRigFactory.Create(Camera.main, Vector3.zero, Quaternion.identity, faceHeight);
         EditorSceneManager.SaveScene(scene, ScenePath);
-    }
-
-    // 카메라 구도는 대체 아바타 얼굴 높이 기준이라 실제 얼굴 높이만큼 위아래로 옮긴다.
-    private static void CreateCameraRig(float faceHeight)
-    {
-        var heightShift = new Vector3(0f, faceHeight - HeadHeight, 0f);
-        Camera mainCamera = Camera.main;
-        var brain = mainCamera.gameObject.AddComponent<CinemachineBrain>();
-        brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, CameraBlendSeconds);
-
-        var rig = new GameObject("CameraRig").AddComponent<FacialMocapCameraRig>();
-        rig.cameras = new CinemachineCamera[CameraShots.Length];
-        for (int i = 0; i < CameraShots.Length; i++)
-        {
-            var shot = new GameObject($"Camera{i + 1}").AddComponent<CinemachineCamera>();
-            shot.transform.SetParent(rig.transform, false);
-            shot.transform.position = CameraShots[i].position + heightShift;
-            shot.transform.rotation = Quaternion.LookRotation(CameraShots[i].lookAt - CameraShots[i].position);
-            shot.Priority = i == 0 ? FacialMocapCameraRig.ActivePriority : FacialMocapCameraRig.InactivePriority;
-            rig.cameras[i] = shot;
-        }
     }
 
     // 머리 좌우 ±20도(4초 주기), 입 0~100(2초 주기)의 합성 패킷(30Hz). 받은 쪽에서 같은 움직임이 보이면 동기화가 된 것이다.

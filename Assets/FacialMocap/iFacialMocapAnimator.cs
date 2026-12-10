@@ -79,6 +79,12 @@ public class iFacialMocapAnimator : MonoBehaviour
     private FacialMocapRigApplier rigApplier;
 
     public FacialMocapCalibrationStatus Calibration => calibration;
+
+    // 핫키 표정·립싱크·소품 반응을 추적 표정 위에 섞는 층(필터 전에 적용)
+    public FacialMocapExpressionLayers ExpressionLayers { get; } = new FacialMocapExpressionLayers();
+
+    // iPhone 등 입력이 지금 들어오는 중인지(끊김 판정 전까지 true)
+    public bool IsReceivingInput => source != null && source.IsReceivingPackets;
     #endregion
 
     #region 유니티 라이프사이클
@@ -116,6 +122,7 @@ public class iFacialMocapAnimator : MonoBehaviour
         FacialMocapRigAngles angleTargets = source.IsReceivingPackets
             ? BuildTrackingTargets()
             : BuildNeutralTargets(Time.time);
+        ExpressionLayers.ApplyTo(weightTargets, expressionNaming);
         rigApplier.Apply(weightTargets, angleTargets, Time.deltaTime, smoothing);
     }
     #endregion
