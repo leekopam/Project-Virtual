@@ -14,6 +14,10 @@ public sealed class FacialMocapPacketRecorder : MonoBehaviour
     [Tooltip("녹화 파일 이름 앞부분. 뒤에 시작 시각이 붙습니다.")]
     public string fileNamePrefix = "recording";
 
+    [Tooltip("이 시간(초)이 지나면 자동으로 녹화를 멈춥니다. 0이면 직접 멈출 때까지 녹화합니다. 커밋용 샘플은 30초")]
+    [Min(0f)]
+    public float autoStopSeconds = 0f;
+
     private StreamWriter writer;
     private float recordingStartRealtime;
 
@@ -25,6 +29,14 @@ public sealed class FacialMocapPacketRecorder : MonoBehaviour
     {
         if (recordOnStart)
             StartRecording();
+    }
+
+    private void Update()
+    {
+        bool isAutoStopDue = IsRecording && autoStopSeconds > 0f &&
+                             Time.realtimeSinceStartup - recordingStartRealtime >= autoStopSeconds;
+        if (isAutoStopDue)
+            StopRecording();
     }
 
     private void OnDisable()

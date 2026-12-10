@@ -62,6 +62,28 @@ public class FacialMocapFrameCodecTests
         }
     }
 
+    [Test]
+    public void RigApplier_WithFilterDisabled_AppliesRawAngleImmediately()
+    {
+        var gameObject = new GameObject("FilterBypassTest");
+        try
+        {
+            var applier = new FacialMocapRigApplier(null, gameObject.transform, null, null);
+            var target = new FacialMocapRigAngles(new Vector3(0f, 30f, 0f), Vector3.zero, Vector3.zero);
+            var bypass = new FacialMocapSmoothingSettings { enableFilter = false };
+            applier.Apply(new System.Collections.Generic.Dictionary<string, float>(), target, 1f / 60f, bypass);
+
+            // 필터를 끄면 첫 프레임에 바로 목표 각도에 도달하고, 네트워크 복사 값도 같다.
+            Assert.That(gameObject.transform.localEulerAngles.y, Is.EqualTo(30f).Within(0.01f));
+            Assert.That(applier.CopyFilteredFrame(FacialMocapArKitNames.Ordered, new float[FacialMocapFrameCodec.WeightCount]).Head.y,
+                Is.EqualTo(30f).Within(0.01f));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(gameObject);
+        }
+    }
+
     private static int IndexOf(string arKitName)
     {
         for (int index = 0; index < FacialMocapArKitNames.Ordered.Count; index++)

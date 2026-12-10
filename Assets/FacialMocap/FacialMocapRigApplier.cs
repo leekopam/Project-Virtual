@@ -115,7 +115,7 @@ public sealed class FacialMocapRigApplier
                 weightFilters.Add(target.Key, filter);
             }
 
-            float weight = filter.Filter(target.Value, deltaTime, smoothing.minCutoffHz, smoothing.beta);
+            float weight = Step(filter, target.Value, deltaTime, smoothing);
             faceMesh.SetBlendShapeWeight(index, Mathf.Clamp(weight, 0f, FacialMocapBlendShapeParser.MaxWeight));
         }
     }
@@ -145,7 +145,21 @@ public sealed class FacialMocapRigApplier
         FacialMocapSmoothingSettings smoothing)
     {
         float nearestTarget = filter.LastValue + Mathf.DeltaAngle(filter.LastValue, targetDegrees);
-        return filter.Filter(nearestTarget, deltaTime, smoothing.minCutoffHz, smoothing.beta);
+        return Step(filter, nearestTarget, deltaTime, smoothing);
+    }
+
+    // 필터를 끈 경우에도 마지막 값은 갱신해 네트워크 프레임 복사(CopyFilteredFrame)가 같은 값을 쓰게 한다.
+    private static float Step(
+        FacialMocapOneEuroFilter filter,
+        float target,
+        float deltaTime,
+        FacialMocapSmoothingSettings smoothing)
+    {
+        if (smoothing.enableFilter)
+            return filter.Filter(target, deltaTime, smoothing.minCutoffHz, smoothing.beta);
+
+        filter.Reset(target);
+        return target;
     }
 
     private static Vector3 LastAngles(FacialMocapOneEuroFilter[] axisFilters)

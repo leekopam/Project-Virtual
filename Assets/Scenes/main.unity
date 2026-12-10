@@ -297,6 +297,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   swapLeftRightEye: 1
+  expressionNaming: 0
   calibrateNow: 0
   calibrationOffsetEuler: {x: 0, y: 0, z: 0}
   calibrationProfileName:

@@ -23,13 +23,28 @@ public sealed class FacialMocapPacketReplayer : MonoBehaviour, IFacialMocapPacke
     public float simulatedLossPercent = 0f;
 
     private const int LossSimulationSeed = 1234;
+    private const float LossWindowSeconds = 10f;
+    private const double PercentScale = 100d;
 
     private readonly FacialMocapLossSimulator lossSimulator = new FacialMocapLossSimulator(LossSimulationSeed);
     private FacialMocapRecordingTimeline timeline;
     private float playStartRealtime;
     private float lastPacketRealtime = float.NegativeInfinity;
+    private readonly FacialMocapRollingWindow duePackets = new FacialMocapRollingWindow(LossWindowSeconds);
+    private readonly FacialMocapRollingWindow droppedPackets = new FacialMocapRollingWindow(LossWindowSeconds);
 
     public event Action<string> OnDataReceived;
+
+    // 최근 10초 동안 실제로 버린 패킷 비율(%). 화면 표시용
+    public double ObservedLossPercent
+    {
+        get
+        {
+            float now = Time.realtimeSinceStartup;
+            double due = duePackets.Sum(now);
+            return due > 0d ? droppedPackets.Sum(now) / due * PercentScale : 0d;
+        }
+    }
 
     // 실시간 수신과 같은 규칙: 마지막 패킷 이후 signalTimeout이 지나면 끊김으로 본다.
     public bool IsReceivingPackets
@@ -54,14 +69,25 @@ public sealed class FacialMocapPacketReplayer : MonoBehaviour, IFacialMocapPacke
 
         long elapsedMilliseconds = (long)((Time.realtimeSinceStartup - playStartRealtime) * 1000f);
         bool hasDuePacket = timeline.TryAdvance(elapsedMilliseconds, out string packet);
-        if (hasDuePacket && !lossSimulator.ShouldDrop(simulatedLossPercent))
-        {
-            lastPacketRealtime = Time.realtimeSinceStartup;
-            OnDataReceived?.Invoke(packet);
-        }
+        if (hasDuePacket)
+            Deliver(packet);
 
         if (timeline.IsFinished && loop)
             Rewind();
+    }
+
+    private void Deliver(string packet)
+    {
+        float now = Time.realtimeSinceStartup;
+        duePackets.Add(now, 1d);
+        if (lossSimulator.ShouldDrop(simulatedLossPercent))
+        {
+            droppedPackets.Add(now, 1d);
+            return;
+        }
+
+        lastPacketRealtime = now;
+        OnDataReceived?.Invoke(packet);
     }
 
     [ContextMenu("재생")]

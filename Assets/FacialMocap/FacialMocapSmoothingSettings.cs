@@ -5,6 +5,9 @@ using UnityEngine;
 [Serializable]
 public sealed class FacialMocapSmoothingSettings
 {
+    [Tooltip("끄면 필터 없이 받은 값을 그대로 적용한다(같은 녹화로 필터 전후를 나란히 비교할 때 사용).")]
+    public bool enableFilter = true;
+
     [Tooltip("정지 상태의 차단 주파수(Hz). 낮을수록 떨림이 줄고 반응이 느려진다.")]
     [Min(0.01f)]
     public float minCutoffHz = 1.5f;

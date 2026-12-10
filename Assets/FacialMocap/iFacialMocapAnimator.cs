@@ -15,8 +15,8 @@ public class iFacialMocapAnimator : MonoBehaviour
     [Tooltip("체크하면 내 왼쪽 눈 감을 때 모델도 왼쪽 눈을 감습니다. (체크 해제 시 거울 모드)")]
     public bool swapLeftRightEye = true;
 
-    [Tooltip("얼굴 메시의 표정 이름 체계. MMD 변환 모델은 MmdPreset, Perfect Sync VRM은 ArKit")]
-    public FacialMocapExpressionNaming expressionNaming = FacialMocapExpressionNaming.MmdPreset;
+    [Tooltip("얼굴 메시의 표정 이름 체계. 기본은 ARKit 52개 이름(Perfect Sync VRM), MMD 변환 모델은 MmdPreset")]
+    public FacialMocapExpressionNaming expressionNaming = FacialMocapExpressionNaming.ArKit;
 
     [Header("캘리브레이션 (보정)")]
     [Tooltip("이 버튼을 체크하면 현재 머리 각도를 0점으로 설정합니다. (기울어짐 해결)")]
