@@ -96,6 +96,7 @@ public static class FacialMocapNetworkSmokeBuilder
         session.hostPacketSource = replayer;
         var report = sessionObject.AddComponent<FacialMocapNetworkSmokeReport>();
         report.session = session;
+        report.replayer = replayer;
 
         EditorSceneManager.SaveScene(scene, ScenePath);
     }
