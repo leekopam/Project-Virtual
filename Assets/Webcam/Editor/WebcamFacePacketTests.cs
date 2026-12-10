@@ -8,20 +8,22 @@ public class WebcamFacePacketTests
     [Test]
     public void Names_ConvertSidedAndSkipNeutral()
     {
-        Assert.That(WebcamFacePacket.ToFacialMocapName("eyeBlinkLeft"), Is.EqualTo("eyeBlink_L"));
-        Assert.That(WebcamFacePacket.ToFacialMocapName("mouthSmileRight"), Is.EqualTo("mouthSmile_R"));
+        // MediaPipe는 본인 기준, iFacialMocap 패킷은 거울 기준이라 좌우가 바뀐다.
+        Assert.That(WebcamFacePacket.ToFacialMocapName("eyeBlinkLeft"), Is.EqualTo("eyeBlink_R"));
+        Assert.That(WebcamFacePacket.ToFacialMocapName("mouthSmileRight"), Is.EqualTo("mouthSmile_L"));
         Assert.That(WebcamFacePacket.ToFacialMocapName("jawLeft"), Is.EqualTo("jawLeft")); // 방향 이름은 쌍이 아니다
         Assert.That(WebcamFacePacket.ToFacialMocapName("jawOpen"), Is.EqualTo("jawOpen"));
         Assert.That(WebcamFacePacket.ToFacialMocapName("_neutral"), Is.Null);
     }
 
     [Test]
-    public void AllArKitNames_RoundTripToKnownFacialMocapNames()
+    public void AllArKitNames_ReachSameSideOnAvatarWithSceneDefaultSwap()
     {
+        // main 씬 기본값(swapLeftRightEye 켬)으로 받으면 본인 왼쪽 표정이 아바타 왼쪽 표정으로 돌아온다.
         foreach (string arKit in FacialMocapArKitNames.Ordered)
         {
             string name = WebcamFacePacket.ToFacialMocapName(arKit);
-            Assert.That(FacialMocapExpressionRemapper.Remap(name, false, FacialMocapExpressionNaming.ArKit), Is.EqualTo(arKit));
+            Assert.That(FacialMocapExpressionRemapper.Remap(name, true, FacialMocapExpressionNaming.ArKit), Is.EqualTo(arKit));
         }
     }
 
@@ -92,7 +94,7 @@ public class WebcamFacePacketTests
         string packet = WebcamFacePacket.Build(scores, new Vector3(5f, -20f, 3f), new StringBuilder());
         var tracker = new FacialMocapPoseTracker();
 
-        tracker.ProcessPacket(packet, false, FacialMocapExpressionNaming.ArKit);
+        tracker.ProcessPacket(packet, true, FacialMocapExpressionNaming.ArKit); // main 씬 기본값(좌우 교환 켬)
 
         Assert.That(packet, Does.Not.Contain("_neutral"));
         Assert.That(tracker.BlendShapes.Count, Is.EqualTo(FacialMocapArKitNames.Ordered.Count)); // 없는 값도 0으로 채운 52개
@@ -100,6 +102,7 @@ public class WebcamFacePacketTests
         Assert.That(tracker.BlendShapes["jawOpen"], Is.EqualTo(50f));
         Assert.That(tracker.BlendShapes["eyeBlinkLeft"], Is.EqualTo(100f));
         Assert.That(tracker.HeadEuler.y, Is.EqualTo(-20f).Within(1e-3f));
-        Assert.That(tracker.LeftEyeEuler.y, Is.EqualTo(WebcamFacePacket.EyeLookDegrees).Within(1e-3f)); // _L 쪽 눈 = leftEye
+        // 본인 왼쪽 눈이 바깥(본인 왼쪽)을 보면 leftEye의 y가 음수(머리와 같은 부호: 본인 오른쪽 +)
+        Assert.That(tracker.LeftEyeEuler.y, Is.EqualTo(-WebcamFacePacket.EyeLookDegrees).Within(1e-3f));
     }
 }

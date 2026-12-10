@@ -8,8 +8,9 @@ using UnityEngine;
 //
 // 좌우·부호 기준은 iFacialMocap 실측(2026-12-11 A3 녹화)에 맞춘다.
 //   머리: x 아래 +, y 본인 오른쪽 +, z 본인 왼쪽으로 기울임 +. 눈: 머리와 같은 부호.
-//   이름: iFacialMocap은 본인 오른쪽 눈을 _L로 보낸다(씬의 swapLeftRightEye가 되돌린다).
-//   MediaPipe는 거울 반전 없는 영상에서 화면 왼쪽(본인 오른쪽)을 Left로 낸다고 보고 Left → _L로 옮긴다(웹캠 실측으로 확인할 것).
+//   이름: iFacialMocap은 좌우 표정을 거울 기준으로 보낸다(본인 오른쪽 = _L, 씬의 swapLeftRightEye가 되돌린다).
+//   MediaPipe의 Left/Right는 촬영된 사람 본인 기준이므로(공식 Face Landmarker 문서, 좌우 반전 입력이면 뒤집힘) Left → _R로 옮긴다.
+//   눈 회전은 본인 왼쪽 눈 → leftEye#, 오른쪽 눈 → rightEye#로 보낸다(애니메이터가 같은 이름의 눈 뼈에 적용).
 public static class WebcamFacePacket
 {
     public const float EyeLookDegrees = 25f; // eyeLook 점수 1일 때 눈 회전 각도
@@ -17,12 +18,12 @@ public static class WebcamFacePacket
     private const string RightSuffix = "_R";
     private const string NeutralName = "_neutral";
 
-    // eyeBlinkLeft → eyeBlink_L, jawOpen → jawOpen, _neutral → null(보내지 않음)
+    // eyeBlinkLeft(본인 왼쪽) → eyeBlink_R(iFacialMocap 거울 기준), jawOpen → jawOpen, _neutral → null(보내지 않음)
     public static string ToFacialMocapName(string arKitName)
     {
         if (string.IsNullOrEmpty(arKitName) || arKitName == NeutralName) return null;
         if (!FacialMocapArKitNames.IsSided(arKitName, out string baseName, out bool isLeft)) return arKitName;
-        return baseName + (isLeft ? LeftSuffix : RightSuffix);
+        return baseName + (isLeft ? RightSuffix : LeftSuffix);
     }
 
     // 얼굴 회전(카메라 좌표: x 화면 오른쪽, y 위, z 카메라 쪽, 정면일 때 단위 회전) → iFacialMocap 머리 각도(도)
@@ -64,18 +65,17 @@ public static class WebcamFacePacket
             buffer.Append(ToFacialMocapName(arKitName)).Append('-').Append(weight.ToString(CultureInfo.InvariantCulture)).Append('|');
         }
 
-        // iFacialMocap과 같은 규칙: _L 쪽(본인 오른쪽) 눈을 leftEye로, _R 쪽(본인 왼쪽) 눈을 rightEye로 보낸다.
-        Vector3 ownRightEye = EyeEuler(Score(scores, "eyeLookUpLeft"), Score(scores, "eyeLookDownLeft"),
-            Score(scores, "eyeLookInLeft"), Score(scores, "eyeLookOutLeft"), isOwnRightEye: true);
-        Vector3 ownLeftEye = EyeEuler(Score(scores, "eyeLookUpRight"), Score(scores, "eyeLookDownRight"),
-            Score(scores, "eyeLookInRight"), Score(scores, "eyeLookOutRight"), isOwnRightEye: false);
+        Vector3 ownLeftEye = EyeEuler(Score(scores, "eyeLookUpLeft"), Score(scores, "eyeLookDownLeft"),
+            Score(scores, "eyeLookInLeft"), Score(scores, "eyeLookOutLeft"), isOwnRightEye: false);
+        Vector3 ownRightEye = EyeEuler(Score(scores, "eyeLookUpRight"), Score(scores, "eyeLookDownRight"),
+            Score(scores, "eyeLookInRight"), Score(scores, "eyeLookOutRight"), isOwnRightEye: true);
 
         buffer.Append("=head#");
         AppendVector(buffer, headEuler);
         buffer.Append(",0,0,0|rightEye#");
-        AppendVector(buffer, ownLeftEye);
-        buffer.Append("|leftEye#");
         AppendVector(buffer, ownRightEye);
+        buffer.Append("|leftEye#");
+        AppendVector(buffer, ownLeftEye);
         buffer.Append('|');
         return buffer.ToString();
     }
