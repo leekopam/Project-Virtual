@@ -4,7 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using UnityEngine;
 
-public class UDPReceiver : MonoBehaviour
+public class UDPReceiver : MonoBehaviour, IFacialMocapPacketSource
 {
     private const float StreamingRequestRetryInterval = 2f;
 

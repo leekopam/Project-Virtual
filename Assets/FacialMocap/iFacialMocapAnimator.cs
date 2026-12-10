@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 [DefaultExecutionOrder(500)]
 public class iFacialMocapAnimator : MonoBehaviour
 {
-    private const float NeutralReturnSpeed = 5f;
     // iFacialMocap 머리 각도는 도 단위로 오므로 기본 감도는 1배다.
     private const float DefaultHeadSensitivity = 1f;
     private static readonly Vector3 DefaultRotationMultiplier = new Vector3(1f, -1f, 1f);
@@ -46,13 +46,16 @@ public class iFacialMocapAnimator : MonoBehaviour
     [Tooltip("비정상 패킷으로 인한 과도한 눈 회전을 막는 축별 제한 각도")]
     public Vector3 eyeRotationLimit = new Vector3(25f, 35f, 15f);
 
-    [Tooltip("패킷 재수신과 일반 추적 시 적용할 보간 속도")]
-    [Min(0.1f)]
-    public float trackingSmoothingSpeed = 12f;
+    [Header("떨림 제거 (One Euro 필터)")]
+    public FacialMocapSmoothingSettings smoothing = new FacialMocapSmoothingSettings();
+
+    [Tooltip("입력이 끊긴 동안 자동 깜빡임과 호흡을 켭니다.")]
+    public bool enableIdleMotion = true;
 
     [Header("연결 대상")]
-    [Tooltip("표정 데이터를 보내는 UDPReceiver. 비어있으면 수신 데이터를 적용하지 않습니다.")]
-    public UDPReceiver receiver;
+    [Tooltip("표정 패킷 공급원(UDPReceiver 또는 FacialMocapPacketReplayer). 비어있으면 수신 데이터를 적용하지 않습니다.")]
+    [FormerlySerializedAs("receiver")]
+    public MonoBehaviour packetSource;
     public SkinnedMeshRenderer faceMeshRenderer;
     public Transform headBone;
     public Transform leftEyeBone;
@@ -60,12 +63,11 @@ public class iFacialMocapAnimator : MonoBehaviour
 
     private readonly FacialMocapPoseTracker poseTracker = new FacialMocapPoseTracker();
     private readonly FacialMocapCalibrationStatus calibration = new FacialMocapCalibrationStatus();
-    private readonly Dictionary<string, int> blendShapeIndices = new Dictionary<string, int>();
+    private readonly FacialMocapIdleMotion idleMotion = new FacialMocapIdleMotion(Environment.TickCount);
+    private readonly Dictionary<string, float> weightTargets = new Dictionary<string, float>();
 
-    private Quaternion initialHeadRotation;
-    private Quaternion initialLeftEyeRotation;
-    private Quaternion initialRightEyeRotation;
-    private bool isConnected;
+    private IFacialMocapPacketSource source;
+    private FacialMocapRigApplier rigApplier;
 
     public FacialMocapCalibrationStatus Calibration => calibration;
     #endregion
@@ -77,21 +79,18 @@ public class iFacialMocapAnimator : MonoBehaviour
         if (headBone == null) headBone = FacialMocapBoneResolver.FindHeadBone(this);
         if (leftEyeBone == null) leftEyeBone = FacialMocapBoneResolver.FindEyeBone(this, true);
         if (rightEyeBone == null) rightEyeBone = FacialMocapBoneResolver.FindEyeBone(this, false);
-        CacheBlendShapeIndices();
 
-        // 보정 기준으로 쓸 초기 회전값을 저장한다.
-        if (headBone) initialHeadRotation = headBone.localRotation;
-        if (leftEyeBone) initialLeftEyeRotation = leftEyeBone.localRotation;
-        if (rightEyeBone) initialRightEyeRotation = rightEyeBone.localRotation;
+        // 초기 자세를 기준으로 삼으므로 뼈를 찾은 직후에 만든다.
+        rigApplier = new FacialMocapRigApplier(faceMeshRenderer, headBone, leftEyeBone, rightEyeBone);
 
         LoadCalibration();
-        SubscribeToReceiver();
+        SubscribeToSource();
     }
 
     private void OnDestroy()
     {
-        if (receiver != null)
-            receiver.OnDataReceived -= OnMocapPacket;
+        if (source != null)
+            source.OnDataReceived -= OnMocapPacket;
     }
 
     private void LateUpdate()
@@ -102,32 +101,33 @@ public class iFacialMocapAnimator : MonoBehaviour
             PerformCalibration();
         }
 
-        if (!isConnected) return;
+        if (source == null) return;
 
-        if (receiver != null && receiver.IsReceivingPackets)
-        {
-            ApplyBlendShapes();
-            ApplyHeadRotation();
-            ApplyEyeRotations();
-        }
-        else
-        {
-            ReturnToNeutral();
-        }
+        // 끊김 판정(공급원의 signalTimeout) 전까지는 마지막 자세를 유지하고, 이후 기본 자세로 돌아간다.
+        FacialMocapRigAngles angleTargets = source.IsReceivingPackets
+            ? BuildTrackingTargets()
+            : BuildNeutralTargets(Time.time);
+        rigApplier.Apply(weightTargets, angleTargets, Time.deltaTime, smoothing);
     }
     #endregion
 
-    #region 데이터 처리 및 적용
-    private void SubscribeToReceiver()
+    #region 목표값 계산
+    private void SubscribeToSource()
     {
-        if (receiver == null)
+        if (packetSource == null)
         {
-            Debug.LogError("[iFacialMocap] UDPReceiver가 연결 대상에 지정되지 않았습니다. 인스펙터에서 연결하세요.");
+            Debug.LogError("[iFacialMocap] 표정 패킷 공급원(UDPReceiver 또는 재생기)이 지정되지 않았습니다. 인스펙터에서 연결하세요.");
             return;
         }
 
-        receiver.OnDataReceived += OnMocapPacket;
-        isConnected = true;
+        source = packetSource as IFacialMocapPacketSource;
+        if (source == null)
+        {
+            Debug.LogError($"[iFacialMocap] {packetSource.GetType().Name}은(는) 표정 패킷 공급원이 아닙니다. UDPReceiver 또는 FacialMocapPacketReplayer를 연결하세요.");
+            return;
+        }
+
+        source.OnDataReceived += OnMocapPacket;
     }
 
     private void OnMocapPacket(string data)
@@ -135,117 +135,68 @@ public class iFacialMocapAnimator : MonoBehaviour
         poseTracker.ProcessPacket(data, swapLeftRightEye);
     }
 
-    private void ApplyBlendShapes()
+    private FacialMocapRigAngles BuildTrackingTargets()
     {
-        if (faceMeshRenderer == null) return;
+        weightTargets.Clear();
+        foreach (KeyValuePair<string, float> weight in poseTracker.BlendShapes)
+            weightTargets[weight.Key] = weight.Value;
 
-        float blend = 1f - Mathf.Exp(-Mathf.Max(0.1f, trackingSmoothingSpeed) * Time.deltaTime);
-        foreach (KeyValuePair<string, float> kvp in poseTracker.BlendShapes)
+        return new FacialMocapRigAngles(
+            CalibratedHeadEuler(),
+            ClampedEyeEuler(poseTracker.LeftEyeEuler),
+            ClampedEyeEuler(poseTracker.RightEyeEuler));
+    }
+
+    private FacialMocapRigAngles BuildNeutralTargets(float timeSeconds)
+    {
+        weightTargets.Clear();
+        foreach (string name in poseTracker.BlendShapes.Keys)
+            weightTargets[name] = 0f;
+
+        Vector3 headEuler = additionalOffset;
+        if (enableIdleMotion)
         {
-            if (blendShapeIndices.TryGetValue(kvp.Key, out int index))
-            {
-                float currentWeight = faceMeshRenderer.GetBlendShapeWeight(index);
-                faceMeshRenderer.SetBlendShapeWeight(index, Mathf.Lerp(currentWeight, kvp.Value, blend));
-            }
-        }
-    }
-
-    private void ApplyHeadRotation()
-    {
-        if (headBone == null) return;
-
-        // 캘리브레이션 적용 (현재 값 - 기준 값)
-        Vector3 finalEuler = poseTracker.HeadEuler - calibrationOffsetEuler;
-
-        finalEuler.x = FacialMocapPoseTracker.NormalizeAngle(finalEuler.x);
-        finalEuler.y = FacialMocapPoseTracker.NormalizeAngle(finalEuler.y);
-        finalEuler.z = FacialMocapPoseTracker.NormalizeAngle(finalEuler.z);
-
-        finalEuler.x *= rotationMultiplier.x;
-        finalEuler.y *= rotationMultiplier.y;
-        finalEuler.z *= rotationMultiplier.z;
-
-        finalEuler *= headSensitivity;
-        finalEuler += additionalOffset;
-
-        Quaternion neutralRotation = IsValidRotation(initialHeadRotation) ? initialHeadRotation : Quaternion.identity;
-        Quaternion targetRotation = neutralRotation * Quaternion.Euler(finalEuler);
-        float blend = 1f - Mathf.Exp(-Mathf.Max(0.1f, trackingSmoothingSpeed) * Time.deltaTime);
-        headBone.localRotation = Quaternion.Slerp(headBone.localRotation, targetRotation, blend);
-    }
-
-    private void ApplyEyeRotations()
-    {
-        float blend = 1f - Mathf.Exp(-Mathf.Max(0.1f, trackingSmoothingSpeed) * Time.deltaTime);
-        ApplyEyeRotation(leftEyeBone, initialLeftEyeRotation, poseTracker.LeftEyeEuler, blend);
-        ApplyEyeRotation(rightEyeBone, initialRightEyeRotation, poseTracker.RightEyeEuler, blend);
-    }
-
-    private void ApplyEyeRotation(Transform eyeBone, Quaternion initialRotation, Vector3 receivedEuler, float blend)
-    {
-        if (eyeBone == null) return;
-
-        Vector3 finalEuler = Vector3.Scale(receivedEuler, eyeRotationMultiplier) * eyeSensitivity;
-        finalEuler.x = Mathf.Clamp(finalEuler.x, -Mathf.Abs(eyeRotationLimit.x), Mathf.Abs(eyeRotationLimit.x));
-        finalEuler.y = Mathf.Clamp(finalEuler.y, -Mathf.Abs(eyeRotationLimit.y), Mathf.Abs(eyeRotationLimit.y));
-        finalEuler.z = Mathf.Clamp(finalEuler.z, -Mathf.Abs(eyeRotationLimit.z), Mathf.Abs(eyeRotationLimit.z));
-
-        Quaternion neutralRotation = IsValidRotation(initialRotation) ? initialRotation : Quaternion.identity;
-        Quaternion targetRotation = neutralRotation * Quaternion.Euler(finalEuler);
-        eyeBone.localRotation = Quaternion.Slerp(eyeBone.localRotation, targetRotation, blend);
-    }
-
-    private void ReturnToNeutral()
-    {
-        float blend = 1f - Mathf.Exp(-NeutralReturnSpeed * Time.deltaTime);
-
-        if (faceMeshRenderer != null)
-        {
-            foreach (KeyValuePair<string, float> kvp in poseTracker.BlendShapes)
-            {
-                if (blendShapeIndices.TryGetValue(kvp.Key, out int index))
-                {
-                    float currentWeight = faceMeshRenderer.GetBlendShapeWeight(index);
-                    faceMeshRenderer.SetBlendShapeWeight(index, Mathf.Lerp(currentWeight, 0f, blend));
-                }
-            }
+            float blinkWeight = idleMotion.AdvanceBlinkWeight(timeSeconds);
+            weightTargets[FacialMocapExpressionRemapper.Remap("eyeBlink_L", false)] = blinkWeight;
+            weightTargets[FacialMocapExpressionRemapper.Remap("eyeBlink_R", false)] = blinkWeight;
+            headEuler.x += FacialMocapIdleMotion.BreathPitch(timeSeconds);
         }
 
-        if (headBone != null)
-        {
-            Quaternion neutralRotation = IsValidRotation(initialHeadRotation) ? initialHeadRotation : Quaternion.identity;
-            headBone.localRotation = Quaternion.Slerp(
-                headBone.localRotation,
-                neutralRotation * Quaternion.Euler(additionalOffset),
-                blend);
-        }
-
-        ReturnEyeToNeutral(leftEyeBone, initialLeftEyeRotation, blend);
-        ReturnEyeToNeutral(rightEyeBone, initialRightEyeRotation, blend);
+        return new FacialMocapRigAngles(headEuler, Vector3.zero, Vector3.zero);
     }
 
-    private static void ReturnEyeToNeutral(Transform eyeBone, Quaternion initialRotation, float blend)
+    // 캘리브레이션 기준을 빼고 축 방향·감도·수동 오프셋을 적용한 머리 각도
+    private Vector3 CalibratedHeadEuler()
     {
-        if (eyeBone == null) return;
+        Vector3 relativeEuler = poseTracker.HeadEuler - calibrationOffsetEuler;
+        var normalizedEuler = new Vector3(
+            FacialMocapPoseTracker.NormalizeAngle(relativeEuler.x),
+            FacialMocapPoseTracker.NormalizeAngle(relativeEuler.y),
+            FacialMocapPoseTracker.NormalizeAngle(relativeEuler.z));
 
-        Quaternion neutralRotation = IsValidRotation(initialRotation) ? initialRotation : Quaternion.identity;
-        eyeBone.localRotation = Quaternion.Slerp(eyeBone.localRotation, neutralRotation, blend);
+        return Vector3.Scale(normalizedEuler, rotationMultiplier) * headSensitivity + additionalOffset;
+    }
+
+    private Vector3 ClampedEyeEuler(Vector3 receivedEuler)
+    {
+        Vector3 euler = Vector3.Scale(receivedEuler, eyeRotationMultiplier) * eyeSensitivity;
+        return new Vector3(
+            Mathf.Clamp(euler.x, -Mathf.Abs(eyeRotationLimit.x), Mathf.Abs(eyeRotationLimit.x)),
+            Mathf.Clamp(euler.y, -Mathf.Abs(eyeRotationLimit.y), Mathf.Abs(eyeRotationLimit.y)),
+            Mathf.Clamp(euler.z, -Mathf.Abs(eyeRotationLimit.z), Mathf.Abs(eyeRotationLimit.z)));
     }
 
     public void CopyAppliedBlendShapes(List<KeyValuePair<string, float>> destination)
     {
         if (destination == null) throw new ArgumentNullException(nameof(destination));
 
-        destination.Clear();
-        if (faceMeshRenderer == null) return;
-
-        foreach (KeyValuePair<string, float> blendShape in poseTracker.BlendShapes)
+        if (rigApplier == null)
         {
-            if (!blendShapeIndices.TryGetValue(blendShape.Key, out int index)) continue;
-            destination.Add(new KeyValuePair<string, float>(
-                blendShape.Key,
-                Mathf.Clamp01(faceMeshRenderer.GetBlendShapeWeight(index) / 100f)));
+            destination.Clear();
+            return;
         }
+
+        rigApplier.CopyAppliedWeights(destination);
     }
     #endregion
 
@@ -327,7 +278,7 @@ public class iFacialMocapAnimator : MonoBehaviour
             return;
         }
 
-        if (receiver == null || !receiver.IsReceivingPackets)
+        if (source == null || !source.IsReceivingPackets)
         {
             calibration.NoteFailed("정상 패킷 없음");
             Debug.LogWarning("[Calibration] 정상 패킷을 수신 중일 때만 보정할 수 있습니다.");
@@ -344,50 +295,6 @@ public class iFacialMocapAnimator : MonoBehaviour
         return string.IsNullOrWhiteSpace(calibrationProfileName)
             ? gameObject.name
             : calibrationProfileName.Trim();
-    }
-    #endregion
-
-    #region 헬퍼 메서드
-    private void CacheBlendShapeIndices()
-    {
-        blendShapeIndices.Clear();
-        if (faceMeshRenderer == null || faceMeshRenderer.sharedMesh == null) return;
-
-        Mesh mesh = faceMeshRenderer.sharedMesh;
-        for (int index = 0; index < mesh.blendShapeCount; index++)
-        {
-            AddBlendShapeIndex(mesh.GetBlendShapeName(index), index);
-        }
-
-        // "00.이름" 형태의 접두를 벗겨 양쪽 이름으로 모두 찾을 수 있게 한다.
-        for (int index = 0; index < mesh.blendShapeCount; index++)
-        {
-            string fullName = mesh.GetBlendShapeName(index);
-            int separatorIndex = fullName.IndexOf('.');
-            if (separatorIndex <= 0 ||
-                !int.TryParse(fullName.Substring(0, separatorIndex), out _)) continue;
-
-            string normalizedName = fullName.Substring(separatorIndex + 1);
-            AddBlendShapeIndex(normalizedName, index);
-
-            if (normalizedName.Length > 1 && normalizedName[0] == 'x')
-            {
-                AddBlendShapeIndex(normalizedName.Substring(1), index);
-            }
-        }
-    }
-
-    private void AddBlendShapeIndex(string name, int index)
-    {
-        if (!blendShapeIndices.ContainsKey(name))
-        {
-            blendShapeIndices.Add(name, index);
-        }
-    }
-
-    private static bool IsValidRotation(Quaternion rotation)
-    {
-        return rotation.x != 0f || rotation.y != 0f || rotation.z != 0f || rotation.w != 0f;
     }
     #endregion
 }

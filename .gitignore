@@ -75,3 +75,7 @@ Thumbs.db
 # Photon App ID가 담긴 설정 파일(공개 저장소 노출 방지)
 PhotonAppSettings.asset
 PhotonAppSettings.asset.meta
+
+# 표정 패킷 녹화 파일(샘플만 커밋)
+/Recordings/*
+!/Recordings/sample.txt

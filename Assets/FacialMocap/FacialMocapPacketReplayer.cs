@@ -1,0 +1,101 @@
+using System;
+using System.IO;
+using UnityEngine;
+
+// 녹화 파일을 원래 시간 간격대로 재생해 실시간 수신과 같은 적용 파이프라인에 넣는다.
+public sealed class FacialMocapPacketReplayer : MonoBehaviour, IFacialMocapPacketSource
+{
+    [Tooltip("Recordings 폴더 안의 재생할 파일 이름")]
+    public string recordingFileName = "sample.txt";
+
+    [Tooltip("끝까지 재생하면 처음부터 다시 재생합니다.")]
+    public bool loop = true;
+
+    [Tooltip("Play 시작과 동시에 재생합니다.")]
+    public bool playOnStart = true;
+
+    [Tooltip("이 시간 동안 패킷이 없으면 신호 끊김으로 처리합니다. UDPReceiver와 같은 값을 쓰면 녹화 속 끊김도 실시간과 똑같이 재현됩니다.")]
+    [Min(0.1f)]
+    public float signalTimeout = 1.0f;
+
+    private FacialMocapRecordingTimeline timeline;
+    private float playStartRealtime;
+    private float lastPacketRealtime = float.NegativeInfinity;
+
+    public event Action<string> OnDataReceived;
+
+    // 실시간 수신과 같은 규칙: 마지막 패킷 이후 signalTimeout이 지나면 끊김으로 본다.
+    public bool IsReceivingPackets
+    {
+        get
+        {
+            bool isPlaying = isActiveAndEnabled && timeline != null;
+            bool hasRecentPacket = Time.realtimeSinceStartup - lastPacketRealtime <= signalTimeout;
+            return isPlaying && hasRecentPacket;
+        }
+    }
+
+    private void Start()
+    {
+        if (playOnStart)
+            Play();
+    }
+
+    private void Update()
+    {
+        if (timeline == null) return;
+
+        long elapsedMilliseconds = (long)((Time.realtimeSinceStartup - playStartRealtime) * 1000f);
+        if (timeline.TryAdvance(elapsedMilliseconds, out string packet))
+        {
+            lastPacketRealtime = Time.realtimeSinceStartup;
+            OnDataReceived?.Invoke(packet);
+        }
+
+        if (timeline.IsFinished && loop)
+            Rewind();
+    }
+
+    [ContextMenu("재생")]
+    public void Play()
+    {
+        string path = null;
+        try
+        {
+            path = FacialMocapRecordingFiles.ResolvePath(recordingFileName);
+            timeline = FacialMocapRecordingTimeline.Parse(File.ReadLines(path));
+        }
+        catch (Exception exception) when (FacialMocapRecordingFiles.IsFileAccessError(exception))
+        {
+            timeline = null;
+            Debug.LogError($"[Replay] 녹화 파일을 읽을 수 없습니다: {exception.Message} " +
+                           "FacialMocapPacketRecorder로 녹화한 뒤 Recordings 폴더의 파일 이름을 지정하세요.");
+            return;
+        }
+
+        if (timeline.PacketCount == 0)
+        {
+            Debug.LogError($"[Replay] 재생할 패킷이 없습니다: {path}");
+            timeline = null;
+            return;
+        }
+
+        if (timeline.SkippedLineCount > 0)
+            Debug.LogWarning($"[Replay] 형식이 맞지 않는 {timeline.SkippedLineCount}줄을 건너뛰었습니다.");
+
+        Rewind();
+        Debug.Log($"[Replay] 재생 시작: {timeline.PacketCount}개 패킷, {path}");
+    }
+
+    [ContextMenu("정지")]
+    public void Stop()
+    {
+        timeline = null;
+    }
+
+    private void Rewind()
+    {
+        timeline.Rewind();
+        playStartRealtime = Time.realtimeSinceStartup;
+    }
+}
