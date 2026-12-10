@@ -11,6 +11,7 @@ public sealed class VmcOscSender : MonoBehaviour
 {
     private const float SendInterval = 1f / 30f;
     private const float RetryInterval = 1f;
+    public const string TargetArgument = "-vmc-target"; // 예: -vmc-target 127.0.0.1:39539 (Warudo 기본 수신 포트)
 
     [Header("VMC OSC 송신 설정")]
     [Tooltip("활성화하면 현재 캐릭터의 최종 표정과 머리·눈 회전을 30 FPS로 송신합니다.")]
@@ -47,6 +48,7 @@ public sealed class VmcOscSender : MonoBehaviour
     private void Start()
     {
         mocapAnimator = GetComponent<iFacialMocapAnimator>();
+        ApplyTargetArgument(Environment.GetCommandLineArgs());
         if (sendEnabled)
             StartSending();
     }
@@ -76,6 +78,43 @@ public sealed class VmcOscSender : MonoBehaviour
     private void OnDestroy()
     {
         CloseSocket("중지됨");
+    }
+
+    // 실행 인자로 대상이 오면 인스펙터 설정보다 우선해 송신을 켠다(빌드 실행 파일에서 Warudo 등으로 보낼 때).
+    private void ApplyTargetArgument(string[] arguments)
+    {
+        int index = Array.IndexOf(arguments, TargetArgument);
+        if (index < 0) return;
+
+        string value = index + 1 < arguments.Length ? arguments[index + 1] : null;
+        if (!TryParseTarget(value, out string address, out int port))
+        {
+            Debug.LogError($"[VMC] {TargetArgument} 값이 올바르지 않습니다(주소:포트): {value}");
+            return;
+        }
+
+        targetIPAddress = address;
+        targetPort = port;
+        sendEnabled = true;
+    }
+
+    // "IP주소:포트" → 주소, 포트(1~65535). 송신이 IP만 받으므로 호스트 이름은 여기서 거른다.
+    public static bool TryParseTarget(string value, out string address, out int port)
+    {
+        address = null;
+        port = 0;
+        if (string.IsNullOrWhiteSpace(value)) return false;
+
+        int separator = value.LastIndexOf(':');
+        bool hasBothParts = separator > 0 && separator < value.Length - 1;
+        if (!hasBothParts) return false;
+        if (!int.TryParse(value.Substring(separator + 1), out port) || port < 1 || port > 65535) return false;
+
+        string candidate = value.Substring(0, separator);
+        if (!IPAddress.TryParse(candidate, out _)) return false;
+
+        address = candidate;
+        return true;
     }
 
     public void StartSending()
