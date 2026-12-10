@@ -191,6 +191,22 @@ public class FacialMocapCoreTests
         }
     }
 
+    // 실기기 녹화(2026-12-11): 고개를 왼쪽으로 20도 돌리면 눈 원본 Y가 +9도 반대로 돌아 머리와 같은 부호 기준임을 확인했다
+    [Test]
+    public void Animator_DefaultEyeRotation_UsesSameSignAsHead()
+    {
+        var gameObject = new GameObject("AnimatorEyeDefaults");
+        try
+        {
+            var animator = gameObject.AddComponent<iFacialMocapAnimator>();
+            Assert.That(animator.eyeRotationMultiplier, Is.EqualTo(animator.rotationMultiplier));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(gameObject);
+        }
+    }
+
     private static void DeleteTestProfile()
     {
         foreach (string key in CalibrationKeys)

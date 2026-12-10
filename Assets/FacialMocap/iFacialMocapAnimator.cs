@@ -44,8 +44,9 @@ public class iFacialMocapAnimator : MonoBehaviour
     public Vector3 additionalOffset = Vector3.zero;
 
     [Header("눈 회전 보정")]
+    // 눈 원본 각도는 머리와 부호 기준이 같고(고개를 돌리면 눈이 반대로 돌아 시선을 유지) 모델의 눈·머리 뼈 축도 같아 반전하지 않는다(2026-12-11 실기기 녹화).
     [Tooltip("각 축별 눈 회전 방향. iFacialMocap의 눈 각도는 도 단위로 적용됩니다.")]
-    public Vector3 eyeRotationMultiplier = new Vector3(1f, -1f, 1f);
+    public Vector3 eyeRotationMultiplier = Vector3.one;
 
     [Tooltip("눈 회전 전체 감도")]
     [Min(0f)]

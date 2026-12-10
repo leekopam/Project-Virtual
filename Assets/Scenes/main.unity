@@ -249,7 +249,7 @@ MonoBehaviour:
   rotationMultiplier: {x: 1, y: 1, z: 1}
   headSensitivity: 1
   additionalOffset: {x: 0, y: 0, z: 0}
-  eyeRotationMultiplier: {x: 1, y: -1, z: 1}
+  eyeRotationMultiplier: {x: 1, y: 1, z: 1}
   eyeSensitivity: 1
   eyeRotationLimit: {x: 25, y: 35, z: 15}
   smoothing:
