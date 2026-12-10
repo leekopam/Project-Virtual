@@ -16,14 +16,6 @@ public static class FacialMocapExpressionRemapper
     private const string LeftSuffix = "_L";
     private const string RightSuffix = "_R";
 
-    // iFacialMocap이 보내는 ARKit 52개 표정 중 좌우가 나뉜 18종의 앞부분(나머지 16종은 이름이 그대로 같다).
-    private static readonly string[] SidedBaseNames =
-    {
-        "eyeBlink", "eyeLookDown", "eyeLookIn", "eyeLookOut", "eyeLookUp", "eyeSquint", "eyeWide",
-        "mouthSmile", "mouthFrown", "mouthDimple", "mouthStretch", "mouthPress", "mouthLowerDown", "mouthUpperUp",
-        "browDown", "browOuterUp", "cheekSquint", "noseSneer",
-    };
-
     private static readonly IReadOnlyDictionary<string, string> MmdPresetNames =
         new Dictionary<string, string>
         {
@@ -45,7 +37,7 @@ public static class FacialMocapExpressionRemapper
 
     // eyeBlink_L → eyeBlinkLeft
     private static readonly IReadOnlyDictionary<string, string> ArKitNames = BuildSidedTable(
-        (baseName, isLeft) => baseName + (isLeft ? "Left" : "Right"));
+        (baseName, isLeft) => baseName + (isLeft ? FacialMocapArKitNames.LeftSuffix : FacialMocapArKitNames.RightSuffix));
 
     // 좌우 교환 모드에서 반대쪽 이름으로 바꾸는 표(eyeBlink_L ↔ eyeBlink_R)
     private static readonly IReadOnlyDictionary<string, string> MirroredNames = BuildSidedTable(
@@ -65,13 +57,15 @@ public static class FacialMocapExpressionRemapper
         return names.TryGetValue(key, out string avatarName) ? avatarName : key;
     }
 
+    // iFacialMocap은 좌우 표정을 "_L/_R"로 보낸다(eyeBlink_L). ARKit 고정 순서 표의 좌우 18쌍에서 만든다.
     private static Dictionary<string, string> BuildSidedTable(System.Func<string, bool, string> convert)
     {
         var table = new Dictionary<string, string>();
-        foreach (string baseName in SidedBaseNames)
+        foreach (string arKitName in FacialMocapArKitNames.Ordered)
         {
-            table.Add(baseName + LeftSuffix, convert(baseName, true));
-            table.Add(baseName + RightSuffix, convert(baseName, false));
+            if (!FacialMocapArKitNames.IsSided(arKitName, out string baseName, out bool isLeft)) continue;
+
+            table.Add(baseName + (isLeft ? LeftSuffix : RightSuffix), convert(baseName, isLeft));
         }
 
         return table;
