@@ -67,6 +67,18 @@ MMD 모델과 모션을 사용하기 전에 각 배포자의 이용 규약을 �
 1. Photon 대시보드에서 `photon-fusion-2.1.4-stable` Unity 패키지를 내려받아 임포트합니다(`Assets/Photon`, Git 제외).
 2. 대시보드에서 Fusion App ID를 발급해 `PhotonAppSettings.asset`에 넣습니다. 이 파일은 App ID 노출을 막기 위해 Git에서 제외됩니다.
 
+### 네트워크 동기화 확인 (모델 없이)
+
+`FacialMocapNetworkSmokeBuilder`가 머리 뼈만 있는 대체 아바타와 머리가 좌우 ±20도로 흔들리는 합성 녹화로 확인용 빌드를 만듭니다. 호스트와 클라이언트를 띄우면 클라이언트 로그(`[NetSmoke]`)에 받은 머리 각도와 RTT가 2초마다 찍힙니다.
+
+```powershell
+& "C:\Program Files\Unity\Hub\Editor\2022.3.62f3\Editor\Unity.exe" -batchmode -nographics -projectPath . -executeMethod FacialMocapNetworkSmokeBuilder.Build -smoke-output C:\Temp\NetworkSmoke
+```
+
+```powershell
+Start-Process C:\Temp\NetworkSmoke\NetworkSmoke.exe "-batchmode -nographics -smoke-seconds 40 -logFile host.log"; Start-Sleep 8; & C:\Temp\NetworkSmoke\NetworkSmoke.exe -batchmode -nographics -fusion-mode client -smoke-seconds 30 -logFile client.log
+```
+
 ## Git에 포함하지 않는 로컬 에셋
 
 - `Assets/MMD4Mecanim`: 배포자가 공개 저장소 재배포를 금지한 변환 도구

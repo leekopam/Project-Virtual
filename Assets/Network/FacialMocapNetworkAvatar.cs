@@ -17,6 +17,9 @@ public sealed class FacialMocapNetworkAvatar : NetworkBehaviour
     private FacialMocapRigApplier remoteApplier;
     private IReadOnlyList<string> remoteAvatarNames;
 
+    // 시청 클라이언트가 마지막으로 받은 머리 각도(접속 검증 로그용)
+    public Vector3 LastReceivedHead { get; private set; }
+
     [Networked, Capacity(FacialMocapFrameCodec.FrameSize)]
     private NetworkArray<byte> Frame => default;
 
@@ -59,6 +62,7 @@ public sealed class FacialMocapNetworkAvatar : NetworkBehaviour
             frameBuffer[index] = Frame[index];
         if (!FacialMocapFrameCodec.TryDecode(frameBuffer, weights, out FacialMocapRigAngles angles)) return;
 
+        LastReceivedHead = angles.Head;
         remoteTargets.Clear();
         for (int index = 0; index < weights.Length; index++)
             remoteTargets[remoteAvatarNames[index]] = weights[index];
