@@ -18,6 +18,13 @@ public sealed class FacialMocapPacketReplayer : MonoBehaviour, IFacialMocapPacke
     [Min(0.1f)]
     public float signalTimeout = 1.0f;
 
+    [Tooltip("손실 내성 비교용으로 버릴 패킷 비율(%). 같은 시드로 버리므로 0%와 10% 결과를 같은 조건에서 비교할 수 있습니다.")]
+    [Range(0f, FacialMocapLossSimulator.MaxLossPercent)]
+    public float simulatedLossPercent = 0f;
+
+    private const int LossSimulationSeed = 1234;
+
+    private readonly FacialMocapLossSimulator lossSimulator = new FacialMocapLossSimulator(LossSimulationSeed);
     private FacialMocapRecordingTimeline timeline;
     private float playStartRealtime;
     private float lastPacketRealtime = float.NegativeInfinity;
@@ -46,7 +53,8 @@ public sealed class FacialMocapPacketReplayer : MonoBehaviour, IFacialMocapPacke
         if (timeline == null) return;
 
         long elapsedMilliseconds = (long)((Time.realtimeSinceStartup - playStartRealtime) * 1000f);
-        if (timeline.TryAdvance(elapsedMilliseconds, out string packet))
+        bool hasDuePacket = timeline.TryAdvance(elapsedMilliseconds, out string packet);
+        if (hasDuePacket && !lossSimulator.ShouldDrop(simulatedLossPercent))
         {
             lastPacketRealtime = Time.realtimeSinceStartup;
             OnDataReceived?.Invoke(packet);
@@ -96,6 +104,7 @@ public sealed class FacialMocapPacketReplayer : MonoBehaviour, IFacialMocapPacke
     private void Rewind()
     {
         timeline.Rewind();
+        lossSimulator.Restart();
         playStartRealtime = Time.realtimeSinceStartup;
     }
 }
