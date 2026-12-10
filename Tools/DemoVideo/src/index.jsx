@@ -13,6 +13,9 @@ async function fetchText(file) {
 async function loadProps() {
   const metricsText = await fetchText("metrics.json");
   const metrics = metricsText ? JSON.parse(metricsText) : {};
+  // 노트북 표시 지연은 캡처 스크립트 밖에서 잰 값이라 별도 파일에 둔다(없으면 생략).
+  const latencyText = await fetchText("latency.json");
+  if (latencyText) metrics.latency = JSON.parse(latencyText);
   const runs = [...new Set(SCENES.flatMap((scene) => scene.runs ?? []))];
   const values = {};
   for (const run of runs) {

@@ -45,7 +45,7 @@ const Scene = ({ scene, values, metrics }) => {
       caption={filterCaption(avatar)} />;
     case "dropout": return <Single scene={scene} values={values} showReceiving caption={dropoutCaption(avatar.dropout)} />;
     case "network": return <Pair scene={scene} values={values} labels={[["퍼포머(호스트)", COLORS.accent], ["시청 클라이언트", COLORS.accent]]}
-      caption={networkCaption(network.net_loss0_client, network.net_loss0_host)} />;
+      caption={networkCaption(network.net_loss0_client, network.net_loss0_host, metrics.latency)} />;
     case "loss": return <Pair scene={scene} values={values} labels={[["손실 0%", COLORS.ok], ["입력 손실 10%", COLORS.off]]}
       caption={lossCaption(network.net_loss0_client, network.net_loss10_client)} />;
     case "camera": return <Single scene={scene} values={values} caption={["시청자가 1·2·3 키로 카메라 전환 요청 -> 호스트가 정해 모든 화면에 같은 번호", "6초마다 다음 카메라 요청(자동 시연)"]} />;
@@ -141,9 +141,10 @@ const dropoutCaption = (dropout) => {
   return ["입력이 끊기면 1초 판정 뒤 기본 표정 + 자동 깜빡임·호흡", `마지막 패킷 뒤 ${dropout.delay_s}초에 복귀 시작 (기준 ${RECOVERY_LIMIT_SECONDS}초 이내)`];
 };
 
-const networkCaption = (client, host) => {
+const networkCaption = (client, host, latency) => {
   if (!client || !host) return ["Photon Fusion으로 표정 70바이트 프레임 동기화"];
-  return ["Photon Fusion으로 표정 70바이트 프레임 동기화", `왕복 지연(RTT) ${rttText(client)} · 호스트 송신 ${host.sent_kbps}KB/s`];
+  const display = isPositive(latency?.display_median_ms) ? ` · 노트북 표시 지연 약 ${latency.display_median_ms}ms(참고)` : "";
+  return ["Photon Fusion으로 표정 70바이트 프레임 동기화", `왕복 지연(RTT) ${rttText(client)} · 호스트 송신 ${host.sent_kbps}KB/s${display}`];
 };
 
 const rttText = ({ rtt_min: low, rtt_max: high }) => (low === high ? `${low}ms` : `${low}~${high}ms`);
