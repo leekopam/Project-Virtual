@@ -170,6 +170,27 @@ public class FacialMocapCoreTests
         Assert.That(FacialMocapCalibrationStore.TryLoad(ProfileName, out _), Is.False);
     }
 
+    // 실기기 측정(2026-12-10): 원본 Y를 반전하면 고개 좌우만 거울 방향이 되어 눈·위아래·기울이기와 어긋났다
+    [Test]
+    public void Animator_DefaultHeadRotation_FollowsPerformerSideWithoutYawFlip()
+    {
+        var gameObject = new GameObject("AnimatorDefaults");
+        try
+        {
+            var animator = gameObject.AddComponent<iFacialMocapAnimator>();
+            Assert.That(animator.rotationMultiplier, Is.EqualTo(Vector3.one));
+
+            animator.rotationMultiplier = new Vector3(1f, -1f, 1f);
+            animator.ResetCalibration();
+
+            Assert.That(animator.rotationMultiplier, Is.EqualTo(Vector3.one));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(gameObject);
+        }
+    }
+
     private static void DeleteTestProfile()
     {
         foreach (string key in CalibrationKeys)

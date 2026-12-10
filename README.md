@@ -24,6 +24,7 @@ flowchart LR
 - `Assets/Vmc`: 적용된 표정·회전을 VMC 프로토콜(OSC)로 다른 프로그램에 보냅니다.
 - `Assets/Network`: Fusion 세션, 표정 프레임 동기화, 화면 통계, 원격 카메라 전환. Fusion SDK가 있을 때만 컴파일됩니다(아래 "Photon Fusion 2 SDK").
 - 표정 이름은 기본으로 ARKit 52개 이름(`eyeBlinkLeft`, `jawOpen` 등, Perfect Sync VRM)을 씁니다. MMD 변환 모델은 `iFacialMocapAnimator`의 `Expression Naming`을 `MmdPreset`으로 바꿉니다.
+- 머리 회전 기본값(`Rotation Multiplier` (1, 1, 1))과 눈 좌우 교환(`Swap Left Right Eye` 켜짐)은 고개·눈이 모두 퍼포머와 같은 쪽으로 움직이는 기준입니다(실기기 수신값으로 확인, 모델 화면 확인은 VRM 선정 후). 모델 뼈 축이 달라 반대로 움직이면 해당 축만 -1로 바꿉니다.
 - 입력이 1초(`signalTimeout`) 동안 없으면 마지막 자세를 놓고 기본 자세로 부드럽게 돌아가며, 그동안 자동 깜빡임과 호흡을 켭니다.
 
 ## 실행 방법

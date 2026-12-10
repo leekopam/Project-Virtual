@@ -8,7 +8,8 @@ public class iFacialMocapAnimator : MonoBehaviour
 {
     // iFacialMocap 머리 각도는 도 단위로 오므로 기본 감도는 1배다.
     private const float DefaultHeadSensitivity = 1f;
-    private static readonly Vector3 DefaultRotationMultiplier = new Vector3(1f, -1f, 1f);
+    // 원본 각도를 반전 없이 쓰면 고개 좌우·위아래·기울이기가 모두 퍼포머와 같은 쪽으로 움직인다(실기기 측정).
+    private static readonly Vector3 DefaultRotationMultiplier = Vector3.one;
 
     #region 변수 선언
     [Header("설정 조정")]
