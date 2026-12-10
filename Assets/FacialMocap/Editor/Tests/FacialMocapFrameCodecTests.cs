@@ -17,6 +17,59 @@ public class FacialMocapFrameCodecTests
     }
 
     [Test]
+    public void WeightCount_MatchesArKitTable()
+    {
+        Assert.That(FacialMocapFrameCodec.WeightCount, Is.EqualTo(FacialMocapArKitNames.Ordered.Count));
+    }
+
+    [Test]
+    public void AvatarNames_FollowArKitOrderForEachNaming()
+    {
+        var arKit = FacialMocapExpressionRemapper.AvatarNamesInArKitOrder(FacialMocapExpressionNaming.ArKit);
+        var mmd = FacialMocapExpressionRemapper.AvatarNamesInArKitOrder(FacialMocapExpressionNaming.MmdPreset);
+        int blinkLeft = IndexOf("eyeBlinkLeft");
+
+        Assert.That(arKit[blinkLeft], Is.EqualTo("eyeBlinkLeft"));
+        Assert.That(mmd.Count, Is.EqualTo(52));
+        Assert.That(mmd[blinkLeft], Is.EqualTo("ウィンク"));
+        Assert.That(mmd[IndexOf("eyeBlinkRight")], Is.EqualTo("ウィンク右"));
+        Assert.That(mmd[IndexOf("jawOpen")], Is.EqualTo("あ"));
+        Assert.That(mmd[IndexOf("cheekPuff")], Is.EqualTo("cheekPuff"));
+    }
+
+    [Test]
+    public void RigApplier_CopiesFilteredFrameInArKitOrder()
+    {
+        var gameObject = new GameObject("FrameCopyTest");
+        try
+        {
+            var applier = new FacialMocapRigApplier(null, gameObject.transform, null, null);
+            var target = new FacialMocapRigAngles(new Vector3(0f, 15f, 0f), Vector3.zero, Vector3.zero);
+            for (int frame = 0; frame < 240; frame++)
+                applier.Apply(new System.Collections.Generic.Dictionary<string, float>(), target, 1f / 60f, new FacialMocapSmoothingSettings());
+
+            var weights = new float[FacialMocapFrameCodec.WeightCount];
+            weights[0] = 99f;
+            FacialMocapRigAngles copied = applier.CopyFilteredFrame(FacialMocapArKitNames.Ordered, weights);
+
+            // 메시가 없으면 표정 필터가 없으므로 0으로 채우고, 머리는 필터를 거친 최신 각도를 준다.
+            Assert.That(weights[0], Is.EqualTo(0f));
+            Assert.That(copied.Head.y, Is.EqualTo(15f).Within(0.1f));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(gameObject);
+        }
+    }
+
+    private static int IndexOf(string arKitName)
+    {
+        for (int index = 0; index < FacialMocapArKitNames.Ordered.Count; index++)
+            if (FacialMocapArKitNames.Ordered[index] == arKitName) return index;
+        return -1;
+    }
+
+    [Test]
     public void FrameSize_Is70Bytes()
     {
         Assert.That(FacialMocapFrameCodec.FrameSize, Is.EqualTo(70));

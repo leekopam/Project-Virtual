@@ -43,6 +43,14 @@ public static class FacialMocapExpressionRemapper
     private static readonly IReadOnlyDictionary<string, string> MirroredNames = BuildSidedTable(
         (baseName, isLeft) => baseName + (isLeft ? RightSuffix : LeftSuffix));
 
+    // ARKit 고정 순서 표의 각 표정을 아바타 이름으로 바꾼 목록(전송 프레임 ↔ 아바타 표정 연결용). 좌우 교환은 송신 쪽에서 이미 끝난 값이라 적용하지 않는다.
+    public static IReadOnlyList<string> AvatarNamesInArKitOrder(FacialMocapExpressionNaming naming)
+    {
+        return naming == FacialMocapExpressionNaming.ArKit ? FacialMocapArKitNames.Ordered : MmdNamesInArKitOrder;
+    }
+
+    private static readonly IReadOnlyList<string> MmdNamesInArKitOrder = BuildMmdNamesInArKitOrder();
+
     public static string Remap(
         string key,
         bool swapLeftRightEye,
@@ -55,6 +63,21 @@ public static class FacialMocapExpressionRemapper
             ? ArKitNames
             : MmdPresetNames;
         return names.TryGetValue(key, out string avatarName) ? avatarName : key;
+    }
+
+    private static string[] BuildMmdNamesInArKitOrder()
+    {
+        var names = new string[FacialMocapArKitNames.Ordered.Count];
+        for (int index = 0; index < names.Length; index++)
+        {
+            string arKitName = FacialMocapArKitNames.Ordered[index];
+            string facialMocapName = FacialMocapArKitNames.IsSided(arKitName, out string baseName, out bool isLeft)
+                ? baseName + (isLeft ? LeftSuffix : RightSuffix)
+                : arKitName;
+            names[index] = Remap(facialMocapName, false);
+        }
+
+        return names;
     }
 
     // iFacialMocap은 좌우 표정을 "_L/_R"로 보낸다(eyeBlink_L). ARKit 고정 순서 표의 좌우 18쌍에서 만든다.

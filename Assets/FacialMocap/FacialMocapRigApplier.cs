@@ -62,6 +62,23 @@ public sealed class FacialMocapRigApplier
         ApplyBone(rightEyeBone, rightEyeNeutral, rightEyeFilters, angleTargets.RightEye, deltaTime, smoothing);
     }
 
+    // 필터를 거친 최신 값을 전송 프레임 순서로 복사한다. avatarNames[i]는 ARKit 고정 순서 i번째 표정의 아바타 이름이다.
+    public FacialMocapRigAngles CopyFilteredFrame(IReadOnlyList<string> avatarNames, float[] weights)
+    {
+        if (avatarNames == null) throw new ArgumentNullException(nameof(avatarNames));
+        if (weights == null) throw new ArgumentNullException(nameof(weights));
+        if (weights.Length != avatarNames.Count)
+            throw new ArgumentException("가중치 배열 길이가 표정 이름 수와 다릅니다.", nameof(weights));
+
+        for (int index = 0; index < avatarNames.Count; index++)
+        {
+            bool hasFilter = weightFilters.TryGetValue(avatarNames[index], out FacialMocapOneEuroFilter filter);
+            weights[index] = hasFilter ? Mathf.Clamp(filter.LastValue, 0f, FacialMocapBlendShapeParser.MaxWeight) : 0f;
+        }
+
+        return new FacialMocapRigAngles(LastAngles(headFilters), LastAngles(leftEyeFilters), LastAngles(rightEyeFilters));
+    }
+
     // 메시에 실제로 적용된 표정 가중치를 0~1로 복사한다(VMC 송신용).
     public void CopyAppliedWeights(List<KeyValuePair<string, float>> destination)
     {
@@ -129,6 +146,11 @@ public sealed class FacialMocapRigApplier
     {
         float nearestTarget = filter.LastValue + Mathf.DeltaAngle(filter.LastValue, targetDegrees);
         return filter.Filter(nearestTarget, deltaTime, smoothing.minCutoffHz, smoothing.beta);
+    }
+
+    private static Vector3 LastAngles(FacialMocapOneEuroFilter[] axisFilters)
+    {
+        return new Vector3(axisFilters[0].LastValue, axisFilters[1].LastValue, axisFilters[2].LastValue);
     }
 
     // 뼈는 초기 자세(상대 각도 0)에서 출발해 첫 패킷에서 튀지 않게 한다.

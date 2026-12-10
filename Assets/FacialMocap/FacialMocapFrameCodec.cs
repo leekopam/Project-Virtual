@@ -5,10 +5,11 @@ using UnityEngine;
 // [표정 52개 × 1바이트(0~100 → 0~255)] + [머리·왼눈·오른눈 각 3축 × 2바이트(0.01도 단위, 리틀 엔디언)] = 70바이트
 public static class FacialMocapFrameCodec
 {
-    public static readonly int WeightCount = FacialMocapArKitNames.Ordered.Count;
+    // Fusion 네트워크 배열 용량에 상수가 필요해 표 크기를 상수로 둔다(표와 일치는 테스트로 확인).
+    public const int WeightCount = 52;
     public const int AngleCount = 9;
     private const int BytesPerAngle = 2;
-    public static readonly int FrameSize = WeightCount + AngleCount * BytesPerAngle;
+    public const int FrameSize = WeightCount + AngleCount * BytesPerAngle;
 
     private const float ByteMax = 255f;
     private const float AngleScale = 100f;

@@ -189,6 +189,17 @@ public class iFacialMocapAnimator : MonoBehaviour
             Mathf.Clamp(euler.z, -Mathf.Abs(eyeRotationLimit.z), Mathf.Abs(eyeRotationLimit.z)));
     }
 
+    // 보정·좌우 교환·필터까지 마친 현재 값을 ARKit 고정 순서로 복사한다(네트워크 송신용). 아직 적용 전이면 false.
+    public bool TryCopyNetworkFrame(float[] arKitWeights, out FacialMocapRigAngles angles)
+    {
+        angles = default;
+        if (rigApplier == null) return false;
+
+        IReadOnlyList<string> avatarNames = FacialMocapExpressionRemapper.AvatarNamesInArKitOrder(expressionNaming);
+        angles = rigApplier.CopyFilteredFrame(avatarNames, arKitWeights);
+        return true;
+    }
+
     public void CopyAppliedBlendShapes(List<KeyValuePair<string, float>> destination)
     {
         if (destination == null) throw new ArgumentNullException(nameof(destination));
