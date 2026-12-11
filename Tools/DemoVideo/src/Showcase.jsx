@@ -13,7 +13,7 @@ const SCENE_FADE = 8;
 const TOP = SAFE_Y + 76;                       // 장 태그 아래 화면 시작
 const HALF_W = (W - SAFE_X * 2 - GAP) / 2;     // 좌우 비교 패널 너비
 const PAIR_H = 640;                             // 좌우 비교 패널 높이(16:9보다 높여 화면 아래가 비지 않게 양옆을 자른다)
-const WIDE_W = 1440;                            // 한 화면만 크게 보여 주는 장면(웹캠·카메라)
+const WIDE_W = 1440;                            // 한 화면만 크게 보여 주는 장면(카메라)
 const WIDE_H = 810;
 const WIDE_X = (W - WIDE_W) / 2;
 
@@ -61,7 +61,6 @@ const Scene = ({ id, seconds, values, metrics, plan }) => {
   switch (id) {
     case "hook": return <Hook values={values} />;
     case "iphone": return <IPhone values={values} start={plan.iphone} />;
-    case "webcam": return <Webcam />;
     case "filter": return <Filter values={values} seconds={seconds} jitter={jitterSummary(metrics)} />;
     case "dropout": return <Dropout values={values} metrics={metrics} />;
     case "remote": return <Remote values={values} plan={plan} seconds={seconds} />;
@@ -165,16 +164,6 @@ const Meter = ({ value, range, centered }) => {
     </div>
   );
 };
-
-// ---- 01 입력: 웹캠 ----
-const Webcam = () => (
-  <>
-    <ChapterTag number="01" name="입력 · 웹캠만으로 추적" />
-    <ProofBadge mode="실제 화면 캡처" speed="정지 화면" style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
-    <Panel src={evidence("remote3_host_00700.jpg")} label="웹캠 입력 · Unity 아바타" active x={WIDE_X} y={TOP} w={WIDE_W} h={WIDE_H} />
-    <Band x={WIDE_X} y={TOP + WIDE_H + 28} w={WIDE_W} title="iPhone 없이 웹캠 영상만으로 얼굴 추적" />
-  </>
-);
 
 // ---- 02 품질: 떨림 필터 ----
 const DOT_SPAN = 0.55;
@@ -432,7 +421,7 @@ const NODE_H = 232;
 const NODE_GAP_X = 80;   // 화살표가 들어가는 가로 간격
 const NODE_GAP_Y = 24;
 const FLOW = [
-  ["얼굴 입력", ["iPhone", "웹캠"]],
+  ["얼굴 입력", ["iPhone 또는 웹캠", "한 번에 하나"]],
   ["값 다듬기", ["떨림 줄이기", "끊기면 기본 표정"]],
   ["아바타 적용", ["VRM 1.0", "표정·머리·눈"]],
 ];
