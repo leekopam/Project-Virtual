@@ -3,8 +3,7 @@
 import { alignedTime, FPS, pickWindow, rowAt } from "./timeline.mjs";
 
 export const SHOWCASE_SCENES = [
-  { id: "hook", seconds: 6 },
-  { id: "title", seconds: 3.5 },
+  { id: "hook", seconds: 7 },
   { id: "iphone", seconds: 7 },
   { id: "webcam", seconds: 5 },
   { id: "filter", seconds: 9 },

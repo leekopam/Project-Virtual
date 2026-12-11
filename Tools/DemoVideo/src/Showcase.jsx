@@ -13,6 +13,9 @@ const SCENE_FADE = 8;
 const TOP = SAFE_Y + 76;                       // 장 태그 아래 화면 시작
 const HALF_W = (W - SAFE_X * 2 - GAP) / 2;     // 좌우 비교 패널 너비
 const PAIR_H = 640;                             // 좌우 비교 패널 높이(16:9보다 높여 화면 아래가 비지 않게 양옆을 자른다)
+const WIDE_W = 1440;                            // 한 화면만 크게 보여 주는 장면(웹캠·카메라)
+const WIDE_H = 810;
+const WIDE_X = (W - WIDE_W) / 2;
 
 export const Showcase = ({ values, metrics, plan }) => (
   <Canvas>
@@ -57,7 +60,6 @@ const rowNow = (values, run, t) => rowAt(values[run] ?? [], t);
 const Scene = ({ id, seconds, values, metrics, plan }) => {
   switch (id) {
     case "hook": return <Hook values={values} />;
-    case "title": return <Title />;
     case "iphone": return <IPhone values={values} start={plan.iphone} />;
     case "webcam": return <Webcam />;
     case "filter": return <Filter values={values} seconds={seconds} jitter={jitterSummary(metrics)} />;
@@ -69,7 +71,7 @@ const Scene = ({ id, seconds, values, metrics, plan }) => {
     case "alpha": return <Alpha />;
     case "warudo": return <Warudo start={plan.warudo} />;
     case "architecture": return <Architecture />;
-    default: return <End metrics={metrics} />;
+    default: return <End metrics={metrics} plan={plan} />;
   }
 };
 
@@ -105,33 +107,21 @@ const Hook = ({ values }) => {
       {row ? <Img src={frameFile("hook_live", row.frame)} style={{ position: "absolute", left: half, top: 0, width: half, height: H, objectFit: "cover" }} /> : null}
       <div style={{ position: "absolute", left: half - 2, top: 0, width: 4, height: H, background: C.accent }} />
       <div style={{ position: "absolute", left: 0, bottom: 0, width: half, height: 420, background: "linear-gradient(transparent, rgba(11,13,18,0.92))" }} />
-      <div style={{ position: "absolute", left: SAFE_X, top: SAFE_Y, fontSize: TYPE.chapter, fontWeight: 700 }}>Project Virtual</div>
       <ProofBadge seconds={t} mode="iPhone 실시간 입력" style={{ right: SAFE_X, top: SAFE_Y }} />
-      <div style={{ position: "absolute", left: SAFE_X, top: SAFE_Y + 110 }}><Pill>iPhone 화면 · 좌우 반전</Pill></div>
-      <div style={{ position: "absolute", left: half + 40, top: SAFE_Y + 110 }}><Pill active>PC · Unity 아바타</Pill></div>
+      <div style={{ position: "absolute", left: SAFE_X, top: SAFE_Y }}><Pill>iPhone 화면 · 좌우 반전</Pill></div>
+      <div style={{ position: "absolute", left: half + 40, top: SAFE_Y + 70 }}><Pill active>PC · Unity 아바타</Pill></div>
       <div style={{ position: "absolute", right: half + 40, top: SAFE_Y, textAlign: "right" }}>
         <div style={{ fontSize: TYPE.small, color: C.sub }}>아바타 고개 각도</div>
         <div style={{ fontSize: 88, fontWeight: 700, ...NUMERIC }}>{row ? row.yaw.toFixed(1) : "-"}°</div>
       </div>
       <div style={{ position: "absolute", left: SAFE_X, bottom: SAFE_Y + 40 }}>
-        <Enter delay={12}><div style={{ fontSize: TYPE.headline, fontWeight: 700, lineHeight: 1.25 }}>고개를 돌리면</div></Enter>
-        <Enter delay={24}><div style={{ fontSize: TYPE.headline, fontWeight: 700, lineHeight: 1.25 }}>아바타가 바로 따라옵니다</div></Enter>
+        <Enter delay={6}><div style={{ fontSize: TYPE.label, fontWeight: 700, color: C.accent, marginBottom: 12 }}>Project Virtual</div></Enter>
+        <Enter delay={16}><div style={{ fontSize: TYPE.headline, fontWeight: 700, lineHeight: 1.25 }}>내 얼굴 그대로 움직이는</div></Enter>
+        <Enter delay={26}><div style={{ fontSize: TYPE.headline, fontWeight: 700, lineHeight: 1.25 }}>방송용 아바타</div></Enter>
       </div>
     </>
   );
 };
-
-// ---- 제목 ----
-const TITLE_CHIPS = ["iPhone·웹캠 얼굴 추적", "떨림 필터", "원격 동기화", "OBS·Warudo 출력"];
-const Title = () => (
-  <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", gap: 28 }}>
-    <Enter><div style={{ fontSize: 120, fontWeight: 800, letterSpacing: -1 }}>Project Virtual</div></Enter>
-    <Enter delay={8}><div style={{ fontSize: TYPE.label, color: C.sub }}>얼굴 움직임만으로 아바타 방송을 하는 도구</div></Enter>
-    <Enter delay={18} style={{ display: "flex", gap: 16, marginTop: 20 }}>
-      {TITLE_CHIPS.map((chip) => <Pill key={chip}>{chip}</Pill>)}
-    </Enter>
-  </AbsoluteFill>
-);
 
 // ---- 01 입력: iPhone ----
 const IPhone = ({ values, start }) => {
@@ -177,21 +167,14 @@ const Meter = ({ value, range, centered }) => {
 };
 
 // ---- 01 입력: 웹캠 ----
-const Webcam = () => {
-  const panelH = PAIR_H;
-  return (
-    <>
-      <ChapterTag number="01" name="입력 · 웹캠만으로 추적" />
-      <ProofBadge mode="실제 화면 캡처" speed="정지 화면" style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
-      <Panel src={evidence("remote3_host_00700.jpg")} label="웹캠 PC" x={SAFE_X} y={TOP} w={HALF_W} h={panelH} />
-      <Panel src={evidence("remote3_client_00620.jpg")} label="원격 PC" active x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} />
-      <div style={{ position: "absolute", left: SAFE_X, top: TOP + panelH + 50, display: "flex", gap: 96 }}>
-        <Enter delay={6}><Stat value="iPhone 없이" label="웹캠 영상만으로 얼굴 추적" /></Enter>
-        <Enter delay={12}><Stat value="0.999" label="두 PC 고개 각도 일치도 (최대 1)" color={C.accent} /></Enter>
-      </div>
-    </>
-  );
-};
+const Webcam = () => (
+  <>
+    <ChapterTag number="01" name="입력 · 웹캠만으로 추적" />
+    <ProofBadge mode="실제 화면 캡처" speed="정지 화면" style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
+    <Panel src={evidence("remote3_host_00700.jpg")} label="웹캠 입력 · Unity 아바타" active x={WIDE_X} y={TOP} w={WIDE_W} h={WIDE_H} />
+    <Band x={WIDE_X} y={TOP + WIDE_H + 28} w={WIDE_W} title="iPhone 없이 웹캠 영상만으로 얼굴 추적" />
+  </>
+);
 
 // ---- 02 품질: 떨림 필터 ----
 const DOT_SPAN = 0.55;
@@ -220,7 +203,7 @@ const Filter = ({ values, seconds, jitter }) => {
   const bandY = TOP + panelH + 36;
   const sides = [
     { run: "avatar_filter_off", label: "필터 끔", tone: C.warn, verdict: "덜컹거림", detail: "점 간격이 들쭉날쭉", color: C.warn },
-    { run: "avatar_filter_on", label: "필터 켬", active: true, verdict: "부드러움", detail: jitter ? `점 간격이 고름 · 떨림 ${jitter.percent}%` : "점 간격이 고름", color: C.accent },
+    { run: "avatar_filter_on", label: "필터 켬", active: true, verdict: "부드러움", detail: jitter ? `점 간격이 고름 · 떨림 ${Math.abs(jitter.percent)}% 감소` : "점 간격이 고름", color: C.accent },
   ];
   return (
     <>
@@ -349,9 +332,6 @@ const Loss = ({ values, start, startTen }) => {
 
 // ---- 03 원격: 카메라 전환 ----
 // 설명 칸 없이 화면을 크게 두고, 아래 한 줄로 무엇이 일어나는지만 말한다.
-const WIDE_W = 1440;
-const WIDE_H = 810;
-const WIDE_X = (W - WIDE_W) / 2;
 const Camera = ({ values, start }) => (
   <>
     <ChapterTag number="03" name="원격 · 카메라 전환 동기화" />
@@ -484,10 +464,11 @@ const Node = ({ title, details, x, y, active }) => (
 );
 
 // ---- 마무리 ----
-const End = ({ metrics }) => {
+const End = ({ metrics, plan }) => {
   const delay = metrics.avatar?.dropout?.delay_s;
   const jitter = jitterSummary(metrics);
-  const stats = [[jitter ? `${jitter.percent}%` : "-", "떨림 감소"], ["0.999", "원격 화면 일치도"], [typeof delay === "number" ? `${delay}초` : "-", "끊김 뒤 복귀 시작"], ["약 1 KB/s", "움직임 전송량"]];
+  const lag = plan.remoteLag !== null ? `약 ${plan.remoteLag.toFixed(2)}초` : "-";
+  const stats = [[jitter ? `${Math.abs(jitter.percent)}%` : "-", "떨림 감소"], [lag, "원격 화면 지연"], [typeof delay === "number" ? `${delay}초` : "-", "끊김 뒤 복귀 시작"], ["약 1 KB/s", "움직임 전송량"]];
   return (
     <AbsoluteFill style={{ justifyContent: "center", alignItems: "center" }}>
       <Enter><div style={{ fontSize: 96, fontWeight: 800 }}>Project Virtual</div></Enter>
