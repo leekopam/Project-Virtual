@@ -1,7 +1,7 @@
 import { AbsoluteFill, Img, interpolate, OffthreadVideo, Series, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 
 import { C, Canvas, ChapterTag, GAP, H, Legend, LineChart, NUMERIC, Panel, Pill, ProofBadge, SAFE_X, SAFE_Y, TYPE, W, frameFile } from "./design.jsx";
-import { jitterSummary, FILTER_PLAY, FILTER_REPLAY, DROPOUT_START, HOOK_START, REMOTE_PLAY, REMOTE_REPLAY_SPAN, replayRate, SHOWCASE_SCENES, showcaseFrames } from "./showcaseScenes.mjs";
+import { jitterSummary, FILTER_PLAY, FILTER_REPLAY, DROPOUT_START, HOOK_PHONE_OFFSET, HOOK_START, REMOTE_PLAY, REMOTE_REPLAY_SPAN, replayRate, SHOWCASE_SCENES, showcaseFrames } from "./showcaseScenes.mjs";
 import { FPS, rowAt } from "./timeline.mjs";
 
 // 시연 영상 1차본. 원칙: 캐릭터는 가리지 않고(정보는 화면 밖 띠·레일), 실제 녹화엔 재생 방식·배속을 화면 안에 표기,
@@ -90,22 +90,24 @@ const Stat = ({ value, label, color = C.text }) => (
 );
 
 // ---- 도입 ----
+// 왼쪽은 iPhone 화면 녹화에서 얼굴 부분만 잘라 960x1080으로 바꾼 영상(face.mp4)이다.
+// 앱 얼굴은 거울처럼 그려져 아바타와 회전 방향이 반대로 보이므로 좌우를 뒤집어 같은 방향으로 맞추고, 라벨에 반전을 밝힌다.
+const HOOK_PHONE_VIDEO = staticFile("session/iphone_screen/face.mp4");
 const Hook = ({ values }) => {
   const half = W / 2;
   const t = HOOK_START + useSeconds();
-  const row = rowNow(values, "avatar_filter_on", t);
+  const row = rowNow(values, "hook_live", t);
   return (
     <>
-      <div style={{ position: "absolute", left: 0, top: 0, width: half, height: H, background: C.surface,
-        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20 }}>
-        <div style={{ width: 220, height: 280, borderRadius: 120, border: `3px dashed ${C.muted}` }} />
-        <div style={{ fontSize: TYPE.label, color: C.sub }}>실제 얼굴 촬영 자리</div>
-      </div>
-      {row ? <Img src={frameFile("avatar_filter_on", row.frame)} style={{ position: "absolute", left: half, top: 0, width: half, height: H, objectFit: "cover" }} /> : null}
+      <OffthreadVideo src={HOOK_PHONE_VIDEO} startFrom={Math.round((HOOK_START + HOOK_PHONE_OFFSET) * FPS)} muted
+        style={{ position: "absolute", left: 0, top: 0, width: half, height: H, transform: "scaleX(-1)" }} />
+      {row ? <Img src={frameFile("hook_live", row.frame)} style={{ position: "absolute", left: half, top: 0, width: half, height: H, objectFit: "cover" }} /> : null}
       <div style={{ position: "absolute", left: half - 2, top: 0, width: 4, height: H, background: C.accent }} />
       <div style={{ position: "absolute", left: 0, bottom: 0, width: half, height: 420, background: "linear-gradient(transparent, rgba(11,13,18,0.92))" }} />
       <div style={{ position: "absolute", left: SAFE_X, top: SAFE_Y, fontSize: TYPE.chapter, fontWeight: 700 }}>Project Virtual</div>
-      <ProofBadge seconds={t} style={{ right: SAFE_X, top: SAFE_Y }} />
+      <ProofBadge seconds={t} mode="iPhone 실시간 입력" style={{ right: SAFE_X, top: SAFE_Y }} />
+      <div style={{ position: "absolute", left: SAFE_X, top: SAFE_Y + 110 }}><Pill>iPhone 화면 · 좌우 반전</Pill></div>
+      <div style={{ position: "absolute", left: half + 40, top: SAFE_Y + 110 }}><Pill active>PC · Unity 아바타</Pill></div>
       <div style={{ position: "absolute", right: half + 40, top: SAFE_Y, textAlign: "right" }}>
         <div style={{ fontSize: TYPE.small, color: C.sub }}>아바타 고개 각도</div>
         <div style={{ fontSize: 88, fontWeight: 700, ...NUMERIC }}>{row ? row.yaw.toFixed(1) : "-"}°</div>

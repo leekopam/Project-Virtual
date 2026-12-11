@@ -19,7 +19,7 @@ export const SHOWCASE_SCENES = [
   { id: "end", seconds: 5 },
 ];
 
-export const SHOWCASE_RUNS = ["avatar_filter_on", "avatar_filter_off", "avatar_dropout",
+export const SHOWCASE_RUNS = ["hook_live", "avatar_filter_on", "avatar_filter_off", "avatar_dropout",
   "net_loss0_host", "net_loss0_client", "net_loss10_client", "net_camera_client",
   "net_props_host", "net_props_client"];
 
@@ -30,7 +30,10 @@ export const FILTER_REPLAY = { start: 10.75, span: 1.5 };   // 1.5초 구간을 
 export const REMOTE_PLAY = { seconds: 6, lead: 4 };
 export const REMOTE_REPLAY_SPAN = 1.4;
 const LAG_SEARCH = { max: 0.4, step: 1 / 60 };              // 지연 탐색 범위(초)
-export const HOOK_START = 5.0;                              // 고개를 크게 돌리는 7.4초 전후
+// 도입: iPhone 실시간 입력으로 찍은 아바타 화면(hook_live)과 같은 순간의 iFacialMocap 화면 녹화를 나란히 둔다.
+export const HOOK_START = 34.5;                             // 37.6초 왼쪽 -59°, 38.8초 오른쪽 +49° 회전 포함
+// iPhone 화면 녹화가 PC 캡처보다 먼저 시작한 시간(초). 두 녹화의 입 벌림 신호를 상관 비교해 측정(상관 0.72).
+export const HOOK_PHONE_OFFSET = 17.8167;
 export const CAMERA_START = 15.3;                           // 17.3초에 카메라 전환(1080p 재캡처 프레임 차이로 확인)
 export const DROPOUT_START = 37.0;                          // 마지막 패킷 약 40초, 복귀 시작 약 41초
 export const PROPS_START = 11.8;                            // 원격 화면 기준 12.8초 던지기, 15.8초 쓰다듬기, 18.8초 던지기
