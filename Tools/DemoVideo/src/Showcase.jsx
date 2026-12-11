@@ -387,8 +387,8 @@ const Alpha = () => {
         <Enter><div style={{ fontSize: TYPE.label, fontWeight: 700, lineHeight: 1.35 }}>배경 없이 아바타만 보내 방송 화면에 얹습니다</div></Enter>
         <Enter delay={10}><div style={{ fontSize: TYPE.small, color: C.sub, marginTop: 24, lineHeight: 1.6 }}>Spout2로 보낸 투명 배경 화면을 OBS가 받아 방송 배경 위에 겹침</div></Enter>
       </div>
-      <Band x={SAFE_X} y={TOP + videoH + 32} w={videoW} title="잡담 방송 화면 크기로 배치">
-        채팅은 화면 구성을 보여 주는 예시 문구
+      <Band x={SAFE_X} y={TOP + videoH + 32} w={videoW} title="방송 화면 크기로 배치">
+        아바타를 원래 크기로 화면 가운데에 얹음
       </Band>
     </>
   );
