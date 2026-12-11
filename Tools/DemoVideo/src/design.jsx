@@ -1,0 +1,119 @@
+import { AbsoluteFill, Img, staticFile } from "remotion";
+
+import { parseValues } from "./timeline.mjs";
+
+// 시연 영상 공통 디자인 토큰과 부품(정지 시안 styleframes.jsx와 영상 Showcase.jsx가 함께 쓴다).
+
+// 디자인 토큰 - 1920x1080, 안전 영역은 EBU R 95 그래픽 5%(좌우 96px, 상하 54px).
+export const W = 1920;
+export const H = 1080;
+export const SAFE_X = 96;
+export const SAFE_Y = 54;
+export const GAP = 24;
+export const FONT = "'Noto Sans KR', 'Malgun Gothic', sans-serif";
+export const C = {
+  bg: "#0B0D12",
+  surface: "#141821",
+  line: "rgba(255,255,255,0.10)",
+  text: "#F2F4F8",
+  sub: "#A3ACBD",      // bg 대비 약 8:1
+  muted: "#6B7385",    // 그래프 보조선·꺼짐 상태 전용(글자에는 쓰지 않음)
+  accent: "#7AA2FF",
+  live: "#FF5A5F",
+  warn: "#FFB454",     // 문제 상태(필터 끔 등). 색만으로 구분하지 않도록 판정 문구를 함께 쓴다
+};
+export const TYPE = { headline: 72, label: 40, chapter: 32, stat: 120, unit: 40, small: 28 };
+export const NUMERIC = { fontVariantNumeric: "tabular-nums" };
+
+export const frameFile = (run, frame) => staticFile(`session/${run}/${String(frame).padStart(5, "0")}.jpg`);
+export const clock = (seconds) => {
+  const m = Math.floor(seconds / 60);
+  const s = (seconds % 60).toFixed(2).padStart(5, "0");
+  return `${String(m).padStart(2, "0")}:${s}`;
+};
+
+export async function loadRuns(runs) {
+  const values = {};
+  for (const run of runs) {
+    const response = await fetch(staticFile(`session/${run}/values.csv`));
+    values[run] = response.ok ? parseValues(await response.text()) : [];
+  }
+  return { props: { values } };
+}
+
+// ---- 공통 부품 ----
+
+export const Canvas = ({ children }) => (
+  <AbsoluteFill style={{ background: C.bg, fontFamily: FONT, color: C.text, wordBreak: "keep-all" }}>{children}</AbsoluteFill>
+);
+
+// 실제 녹화 장면에만 붙이는 증거 배지: 무편집·배속 여부와 녹화 시각.
+export const ProofBadge = ({ seconds, mode = "녹화 재생", note = "무편집", speed = "1.0배속", style }) => (
+  <div style={{ position: "absolute", display: "flex", alignItems: "center", gap: 14, padding: "10px 20px", borderRadius: 999,
+    background: "rgba(11,13,18,0.78)", border: `1px solid ${C.line}`, fontSize: TYPE.small, color: C.text, ...style }}>
+    <span style={{ width: 14, height: 14, borderRadius: 7, background: C.live }} />
+    <span>{mode} · {note} · {speed}</span>
+    {typeof seconds === "number" ? <span style={{ color: C.sub, ...NUMERIC }}>{clock(seconds)}</span> : null}
+  </div>
+);
+
+export const ChapterTag = ({ number, name }) => (
+  <div style={{ position: "absolute", left: SAFE_X, top: SAFE_Y, display: "flex", alignItems: "baseline", gap: 16, fontSize: TYPE.chapter }}>
+    <span style={{ color: C.accent, fontWeight: 700, ...NUMERIC }}>{number}</span>
+    <span style={{ color: C.text, fontWeight: 500 }}>{name}</span>
+  </div>
+);
+
+export const Pill = ({ children, active }) => (
+  <span style={{ padding: "8px 20px", borderRadius: 999, fontSize: TYPE.small, fontWeight: 600,
+    background: active ? C.accent : "rgba(11,13,18,0.78)", color: active ? C.bg : C.text,
+    border: active ? "none" : `1px solid ${C.line}` }}>{children}</span>
+);
+
+// 캡처 화면 패널: 라벨은 화면 바로 위 안쪽에 붙인다(공간 근접 원칙).
+export const Panel = ({ src, label, active, tone, verdict, x, y, w, h, children }) => (
+  <div style={{ position: "absolute", left: x, top: y, width: w, height: h, borderRadius: 20, overflow: "hidden",
+    background: C.surface, border: `${tone || active ? 3 : 1}px solid ${tone ?? (active ? C.accent : C.line)}` }}>
+    {src ? <Img src={src} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
+    {label ? <div style={{ position: "absolute", left: 20, top: 20 }}><Pill active={active}>{label}</Pill></div> : null}
+    {verdict ? (
+      <div style={{ position: "absolute", right: 20, top: 20, padding: "8px 20px", borderRadius: 999, fontSize: TYPE.small, fontWeight: 700,
+        background: tone ?? C.accent, color: C.bg }}>{verdict}</div>
+    ) : null}
+    {children}
+  </div>
+);
+
+// 시간에 따른 값 그래프. series: [{ rows, key, shift, color, width }]
+export const LineChart = ({ x, y, w, h, series, from, to, until = to, min, max, unit, ticks }) => {
+  const px = (t) => ((t - from) / (to - from)) * w;
+  const py = (v) => h - ((v - min) / (max - min)) * h;
+  return (
+    <svg style={{ position: "absolute", left: x, top: y, overflow: "visible" }} width={w} height={h}>
+      {ticks.map((v) => (
+        <g key={v}>
+          <line x1={0} x2={w} y1={py(v)} y2={py(v)} stroke={C.line} strokeWidth={1} />
+          <text x={-16} y={py(v) + 9} fill={C.sub} fontSize={TYPE.small} textAnchor="end" style={NUMERIC}>{v}{unit}</text>
+        </g>
+      ))}
+      {series.map((s) => {
+        const points = s.rows
+          .map((r) => [r.time - (s.shift ?? 0), r[s.key]])
+          .filter(([t]) => t >= from && t <= until)  // until: 영상에서 지금까지 그린 구간
+          .map(([t, v]) => `${px(t).toFixed(1)},${py(v).toFixed(1)}`)
+          .join(" ");
+        return <polyline key={s.color} points={points} fill="none" stroke={s.color} strokeWidth={s.width ?? 4} strokeLinejoin="round" />;
+      })}
+    </svg>
+  );
+};
+
+export const Legend = ({ items, style }) => (
+  <div style={{ position: "absolute", display: "flex", gap: 32, fontSize: TYPE.small, color: C.sub, ...style }}>
+    {items.map(([color, name]) => (
+      <span key={name} style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span style={{ width: 28, height: 4, borderRadius: 2, background: color }} />{name}
+      </span>
+    ))}
+  </div>
+);

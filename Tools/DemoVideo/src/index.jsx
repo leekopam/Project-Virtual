@@ -1,6 +1,8 @@
 import { Composition, registerRoot, staticFile } from "remotion";
 
 import { DemoVideo } from "./DemoVideo.jsx";
+import { Showcase } from "./Showcase.jsx";
+import { planShowcase, SHOWCASE_RUNS, showcaseTotal } from "./showcaseScenes.mjs";
 import { FPS, parseValues, planScene, SCENES, totalFrames } from "./timeline.mjs";
 
 // 캡처 원본(Tools/DemoCapture/run_captures.py가 public/session에 남김)의 기록·수치로 장면별 구간을 정한다.
@@ -28,9 +30,27 @@ async function loadProps() {
 
 const EMPTY_PROPS = { scenes: SCENES.map((scene) => planScene(scene, {}, {})), values: {}, metrics: {} };
 
+// 시연 영상 1차본(Showcase): 같은 캡처 원본에서 필요한 실행본 기록만 읽는다.
+async function loadShowcaseProps() {
+  const metricsText = await fetchText("metrics.json");
+  const metrics = metricsText ? JSON.parse(metricsText) : {};
+  const values = {};
+  for (const run of SHOWCASE_RUNS) {
+    const text = await fetchText(`${run}/values.csv`);
+    values[run] = text ? parseValues(text) : [];
+  }
+  return { props: { values, metrics, plan: planShowcase(values, metrics.starts ?? {}) } };
+}
+
+const SHOWCASE_EMPTY = { values: {}, metrics: {}, plan: planShowcase({}, {}) };
+
 const Root = () => (
+  <>
+  <Composition id="Showcase" component={Showcase} width={1920} height={1080} fps={FPS} durationInFrames={showcaseTotal()}
+    defaultProps={SHOWCASE_EMPTY} calculateMetadata={() => loadShowcaseProps()} />
   <Composition id="Demo" component={DemoVideo} width={1920} height={1080} fps={FPS} durationInFrames={totalFrames(SCENES)}
     defaultProps={EMPTY_PROPS} calculateMetadata={() => loadProps()} />
+  </>
 );
 
 registerRoot(Root);
