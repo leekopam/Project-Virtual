@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 // 혼자 방송할 때의 실행 설정(백그라운드 갱신·fps 상한·배경·조명)과 표정·카메라 핫키를 맡는다.
@@ -10,6 +11,9 @@ public sealed class BroadcastController : MonoBehaviour
         SolidColor,
         Transparent, // Spout로 OBS에 아바타만 합성할 때(알파 0). 창 자체는 투명해지지 않는다
     }
+
+    // 실행 인자로 배경을 정한다(예: -broadcast-background transparent). 없으면 씬 설정을 쓴다.
+    public const string BackgroundArgument = "-broadcast-background";
 
     private const string HotkeyLayerName = FacialMocapExpressionLayers.HotkeyLayer;
     private const float FpsSmoothing = 0.1f;
@@ -53,6 +57,7 @@ public sealed class BroadcastController : MonoBehaviour
     private void Awake()
     {
         originalVSyncCount = QualitySettings.vSyncCount;
+        background = ReadBackgroundArgument(Environment.GetCommandLineArgs(), background);
         ApplyRuntimeSettings();
         if (cameraRig != null && cameraRig.CurrentIndex < 0) cameraRig.Select(0); // 통계에 실제 카메라 번호가 나오게 한다
     }
@@ -73,6 +78,21 @@ public sealed class BroadcastController : MonoBehaviour
         float fps = 1f / Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
         smoothedFps = smoothedFps <= 0f ? fps : Mathf.Lerp(smoothedFps, fps, FpsSmoothing);
         LogFpsOnce();
+    }
+
+    // 값이 없거나 잘못되면 경고를 남기고 기존 배경을 유지한다(방송 시작을 막지 않는다).
+    public static BackgroundMode ReadBackgroundArgument(string[] arguments, BackgroundMode fallback)
+    {
+        int index = Array.IndexOf(arguments, BackgroundArgument);
+        if (index < 0) return fallback;
+
+        bool hasValue = index + 1 < arguments.Length;
+        bool isName = hasValue && !int.TryParse(arguments[index + 1], out _); // 숫자 값("2")은 이름이 아니므로 거부
+        if (isName && Enum.TryParse(arguments[index + 1], true, out BackgroundMode mode) && Enum.IsDefined(typeof(BackgroundMode), mode))
+            return mode;
+
+        Debug.LogWarning($"{BackgroundArgument} 값은 skybox, solidcolor, transparent 중 하나여야 합니다. 씬 설정({fallback})을 유지합니다.");
+        return fallback;
     }
 
     public void ApplyRuntimeSettings()

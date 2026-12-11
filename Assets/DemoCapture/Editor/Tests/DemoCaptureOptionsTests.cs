@@ -35,6 +35,14 @@ public class DemoCaptureOptionsTests
     }
 
     [Test]
+    public void Parse_SpoutIsOffUnlessRequested()
+    {
+        Assert.That(DemoCaptureOptions.Parse(new[] { "-capture-out", "o" }).SendsSpout, Is.False);
+        Assert.That(DemoCaptureOptions.Parse(new[] { "-capture-out", "o", "-capture-spout", "1" }).SendsSpout, Is.True);
+        Assert.Throws<System.ArgumentException>(() => DemoCaptureOptions.Parse(new[] { "-capture-out", "o", "-capture-spout", "yes" }));
+    }
+
+    [Test]
     public void Parse_AcceptsZeroLoss()
     {
         DemoCaptureOptions options = DemoCaptureOptions.Parse(new[] { "-capture-out", "o", "-capture-loss", "0" });

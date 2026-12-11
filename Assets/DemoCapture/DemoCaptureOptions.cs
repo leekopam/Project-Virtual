@@ -9,6 +9,7 @@ using System.Globalization;
 //   -capture-loop 0|1          : 녹화 반복 재생 여부(0이면 끝난 뒤 입력 끊김 상태가 된다)
 //   -capture-loss 10           : 재생 입력 손실 모의 비율(%)
 //   -capture-filter 0|1        : One Euro 필터 사용 여부
+//   -capture-spout 0|1         : Spout 송출 여부(기본 끔, OBS 시연 녹화 때만 켠다)
 public sealed class DemoCaptureOptions
 {
     public const string OutputArgument = "-capture-out";
@@ -18,13 +19,15 @@ public sealed class DemoCaptureOptions
     public const string LoopArgument = "-capture-loop";
     public const string LossArgument = "-capture-loss";
     public const string FilterArgument = "-capture-filter";
+    public const string SpoutArgument = "-capture-spout";
 
     private const float DefaultSeconds = 30f;
     private const float DefaultFps = 30f;
     private const float MaxFps = 60f;
 
     private DemoCaptureOptions(
-        string outputFolder, float seconds, float fps, string recordingFileName, bool? loop, float? lossPercent, bool? filterEnabled)
+        string outputFolder, float seconds, float fps, string recordingFileName, bool? loop, float? lossPercent, bool? filterEnabled,
+        bool sendsSpout)
     {
         OutputFolder = outputFolder;
         Seconds = seconds;
@@ -33,12 +36,14 @@ public sealed class DemoCaptureOptions
         Loop = loop;
         LossPercent = lossPercent;
         FilterEnabled = filterEnabled;
+        SendsSpout = sendsSpout;
     }
 
     public string OutputFolder { get; }
     public bool IsEnabled => OutputFolder != null;
     public float Seconds { get; }
     public float Fps { get; }
+    public bool SendsSpout { get; }
 
     // 아래 값이 null이면 씬에 저장된 설정을 그대로 쓴다.
     public string RecordingFileName { get; }
@@ -53,7 +58,7 @@ public sealed class DemoCaptureOptions
 
         string outputFolder = Value(arguments, OutputArgument);
         // 캡처를 켜지 않은 실행은 다른 인자를 검사하지 않아 일반 실행에 영향이 없다.
-        if (outputFolder == null) return new DemoCaptureOptions(null, DefaultSeconds, DefaultFps, null, null, null, null);
+        if (outputFolder == null) return new DemoCaptureOptions(null, DefaultSeconds, DefaultFps, null, null, null, null, false);
 
         float seconds = ReadFloat(arguments, SecondsArgument, DefaultSeconds, 0f, float.MaxValue);
         float fps = ReadFloat(arguments, FpsArgument, DefaultFps, 0f, MaxFps);
@@ -61,7 +66,8 @@ public sealed class DemoCaptureOptions
         bool? loop = ReadSwitch(arguments, LoopArgument);
         float? loss = HasArgument(arguments, LossArgument) ? ReadLossPercent(arguments) : (float?)null;
         bool? filter = ReadSwitch(arguments, FilterArgument);
-        return new DemoCaptureOptions(outputFolder, seconds, fps, recording, loop, loss, filter);
+        bool sendsSpout = ReadSwitch(arguments, SpoutArgument) ?? false;
+        return new DemoCaptureOptions(outputFolder, seconds, fps, recording, loop, loss, filter, sendsSpout);
     }
 
     private static bool HasArgument(string[] arguments, string name) => Array.IndexOf(arguments, name) >= 0;

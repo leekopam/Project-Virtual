@@ -13,8 +13,8 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
     public const string ValuesFileName = "values.csv";
     public const string SummaryFileName = "summary.txt";
 
-    private const int FrameWidth = 1280;
-    private const int FrameHeight = 720;
+    private const int FrameWidth = 1920;  // 시연 영상(1080p)에서 확대 없이 쓰도록 같은 크기로 저장
+    private const int FrameHeight = 1080;
     private const int DepthBufferBits = 24;
     private const int JpgQuality = 90;
     private const int FailureExitCode = 1;
@@ -60,6 +60,7 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
         Application.targetFrameRate = Mathf.CeilToInt(options.Fps);
         replayer = FindObjectOfType<FacialMocapPacketReplayer>();
         ApplyReplayOptions();
+        if (options.SendsSpout) EnableSpout();
         stepMeter = gameObject.AddComponent<FacialMocapHeadStepMeter>();
         renderTarget = new RenderTexture(FrameWidth, FrameHeight, DepthBufferBits);
         readback = new Texture2D(FrameWidth, FrameHeight, TextureFormat.RGB24, false);
@@ -68,6 +69,25 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
         frameInterval = 1f / options.Fps;
         nextFrameRealtime = startRealtime;
         Debug.Log($"[DemoCapture] 시작: {options.OutputFolder}, {options.Seconds}초, {options.Fps}fps");
+    }
+
+    // OBS 시연 녹화용: 빌드에서 꺼 둔 Spout 송출을 켠다.
+    private static void EnableSpout()
+    {
+        var sender = FindObjectOfType<Klak.Spout.SpoutSender>(true);
+        if (sender == null)
+        {
+            Debug.LogWarning("[DemoCapture] Spout 송출기가 씬에 없어 -capture-spout를 적용하지 못했습니다.");
+            return;
+        }
+
+        sender.enabled = true;
+        if (!sender.gameObject.activeInHierarchy)
+        {
+            Debug.LogWarning("[DemoCapture] Spout 송출기 오브젝트가 꺼져 있어 송출되지 않습니다.");
+            return;
+        }
+        Debug.Log("[DemoCapture] Spout 송출 켬");
     }
 
     // 재생기의 Start(재생 시작)보다 먼저 바꿔야 하므로 Awake에서 적용한다.

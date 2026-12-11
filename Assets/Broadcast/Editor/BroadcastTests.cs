@@ -6,6 +6,24 @@ using UnityEngine;
 public class BroadcastTests
 {
     [Test]
+    public void BackgroundArgument_SelectsModeIgnoringCase()
+    {
+        var mode = BroadcastController.ReadBackgroundArgument(new[] { "app.exe", "-broadcast-background", "Transparent" }, BroadcastController.BackgroundMode.Skybox);
+        Assert.That(mode, Is.EqualTo(BroadcastController.BackgroundMode.Transparent));
+    }
+
+    [Test]
+    public void BackgroundArgument_KeepsSceneSettingWhenMissingOrInvalid()
+    {
+        var keep = BroadcastController.BackgroundMode.SolidColor;
+        Assert.That(BroadcastController.ReadBackgroundArgument(new[] { "app.exe" }, keep), Is.EqualTo(keep));
+        Assert.That(BroadcastController.ReadBackgroundArgument(new[] { "app.exe", "-broadcast-background" }, keep), Is.EqualTo(keep));
+        Assert.That(BroadcastController.ReadBackgroundArgument(new[] { "app.exe", "-broadcast-background", "glass" }, keep), Is.EqualTo(keep));
+        Assert.That(BroadcastController.ReadBackgroundArgument(new[] { "app.exe", "-broadcast-background", "7" }, keep), Is.EqualTo(keep));
+        Assert.That(BroadcastController.ReadBackgroundArgument(new[] { "app.exe", "-broadcast-background", "2" }, keep), Is.EqualTo(keep));
+    }
+
+    [Test]
     public void Hotkeys_MapThreeExpressionsAndThreeCameras()
     {
         Assert.That(BroadcastHotkeys.Resolve(KeyCode.F2).Kind, Is.EqualTo(BroadcastHotkeyKind.Expression));
