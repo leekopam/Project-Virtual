@@ -1,5 +1,7 @@
-import { AbsoluteFill, Img, staticFile } from "remotion";
+import { useEffect, useRef } from "react";
+import { AbsoluteFill, cancelRender, continueRender, delayRender, getRemotionEnvironment, Img, staticFile, useCurrentFrame } from "remotion";
 
+import { findLayoutIssues } from "./layoutCheck.mjs";
 import { parseValues } from "./timeline.mjs";
 
 // 시연 영상 공통 디자인 토큰과 부품(정지 시안 styleframes.jsx와 영상 Showcase.jsx가 함께 쓴다).
@@ -22,7 +24,7 @@ export const C = {
   live: "#FF5A5F",
   warn: "#FFB454",     // 문제 상태(필터 끔 등). 색만으로 구분하지 않도록 판정 문구를 함께 쓴다
 };
-export const TYPE = { headline: 72, label: 40, chapter: 32, stat: 120, unit: 40, small: 32 };  // small: 휴대폰 시청 기준 최소 글자 크기
+export const TYPE = { headline: 72, label: 40, chapter: 32, stat: 120, unit: 40, small: 36 };  // small: 보조 글자 최소 크기(HD 화면 글자 26~30 TV 라인 기준)
 export const NUMERIC = { fontVariantNumeric: "tabular-nums" };
 
 export const frameFile = (run, frame) => staticFile(`session/${run}/${String(frame).padStart(5, "0")}.jpg`);
@@ -44,12 +46,61 @@ export async function loadRuns(runs) {
 // ---- 공통 부품 ----
 
 export const Canvas = ({ children }) => (
-  <AbsoluteFill style={{ background: C.bg, fontFamily: FONT, color: C.text, wordBreak: "keep-all" }}>{children}</AbsoluteFill>
+  <AbsoluteFill style={{ background: C.bg, fontFamily: FONT, color: C.text, wordBreak: "keep-all" }}>
+    <LayoutGuard>{children}</LayoutGuard>
+  </AbsoluteFill>
 );
+
+// 매 프레임 글자 배치를 검사한다. 렌더 중 문제가 있으면 렌더를 멈추고, Studio에서는 콘솔에 알린다.
+// 글자를 담아야 하는 상자는 data-fit 속성으로 표시한다.
+const LayoutGuard = ({ children }) => {
+  const ref = useRef(null);
+  const frame = useCurrentFrame();
+  // 배치가 끝난 다음 그리기 시점에 재야 크기가 0으로 읽히지 않는다. 검사가 끝날 때까지 프레임 캡처를 붙잡아 둔다.
+  useEffect(() => {
+    const handle = delayRender("글자 배치 검사");
+    let released = false;
+    const release = () => { if (!released) { released = true; continueRender(handle); } };
+    const id = requestAnimationFrame(() => {
+      const width = ref.current?.getBoundingClientRect().width ?? 0;
+      // 크기를 못 재면 NaN 비교가 모두 거짓이 되어 검사가 조용히 통과하므로 실패로 처리한다.
+      const issues = width > 0 ? findLayoutIssues(collectTexts(ref.current), { left: 0, top: 0, right: W, bottom: H }) : ["화면 크기를 잴 수 없음"];
+      if (issues.length > 0) {
+        const error = new Error(`프레임 ${frame} 글자 배치 오류\n${issues.join("\n")}`);
+        if (getRemotionEnvironment().isRendering) cancelRender(error);
+        else console.error(error.message);
+      }
+      release();
+    });
+    return () => { cancelAnimationFrame(id); release(); };
+  }, [frame]);
+  return <div ref={ref} style={{ position: "absolute", inset: 0 }}>{children}</div>;
+};
+
+// 글자 조각마다 캔버스 기준 영역, 담는 상자 영역, 줄 수를 모은다(Studio 확대·축소 배율 보정).
+const collectTexts = (root) => {
+  const base = root.getBoundingClientRect();
+  const scale = base.width / W;
+  const toCanvas = (r) => ({ left: (r.left - base.left) / scale, top: (r.top - base.top) / scale, right: (r.right - base.left) / scale, bottom: (r.bottom - base.top) / scale });
+  const texts = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent.trim();
+    if (!text) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const lineRects = [...range.getClientRects()].filter((r) => r.width > 0);
+    if (lineRects.length === 0) continue;
+    const box = node.parentElement.closest("[data-fit]");
+    texts.push({ text, rect: toCanvas(range.getBoundingClientRect()), box: box ? toCanvas(box.getBoundingClientRect()) : undefined,
+      lines: new Set(lineRects.map((r) => Math.round(r.top / scale))).size });
+  }
+  return texts;
+};
 
 // 실제 녹화 장면에만 붙이는 증거 배지: 무편집·배속 여부와 녹화 시각.
 export const ProofBadge = ({ seconds, mode = "녹화 재생", note = "무편집", speed = "1.0배속", style }) => (
-  <div style={{ position: "absolute", display: "flex", alignItems: "center", gap: 14, padding: "10px 20px", borderRadius: 999,
+  <div data-fit style={{ position: "absolute", display: "flex", alignItems: "center", gap: 14, padding: "10px 20px", borderRadius: 999,
     background: "rgba(11,13,18,0.78)", border: `1px solid ${C.line}`, fontSize: TYPE.small, color: C.text, ...style }}>
     <span style={{ width: 14, height: 14, borderRadius: 7, background: C.live }} />
     <span>{mode} · {note} · {speed}</span>
@@ -72,7 +123,7 @@ export const Pill = ({ children, active }) => (
 
 // 캡처 화면 패널: 라벨은 화면 바로 위 안쪽에 붙인다(공간 근접 원칙).
 export const Panel = ({ src, label, active, tone, verdict, x, y, w, h, children }) => (
-  <div style={{ position: "absolute", left: x, top: y, width: w, height: h, borderRadius: 20, overflow: "hidden",
+  <div data-fit style={{ position: "absolute", left: x, top: y, width: w, height: h, borderRadius: 20, overflow: "hidden",
     background: C.surface, border: `${tone || active ? 3 : 1}px solid ${tone ?? (active ? C.accent : C.line)}` }}>
     {src ? <Img src={src} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
     {label ? <div style={{ position: "absolute", left: 20, top: 20 }}><Pill active={active}>{label}</Pill></div> : null}
