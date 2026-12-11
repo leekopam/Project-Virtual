@@ -18,6 +18,7 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
     private const int DepthBufferBits = 24;
     private const int JpgQuality = 90;
     private const int FailureExitCode = 1;
+    private const string LiveRecordingPrefix = "live";
     private const string ValuesHeader = "time_s,frame,receiving,head_pitch,head_yaw,head_roll,jawOpen,eyeBlinkLeft,eyeBlinkRight";
     private static readonly string[] TrackedShapes = { "jawOpen", "eyeBlinkLeft", "eyeBlinkRight" };
 
@@ -59,7 +60,8 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
         Application.runInBackground = true;
         Application.targetFrameRate = Mathf.CeilToInt(options.Fps);
         replayer = FindObjectOfType<FacialMocapPacketReplayer>();
-        ApplyReplayOptions();
+        if (options.UsesLiveInput) UseLiveInput();
+        else ApplyReplayOptions();
         if (options.SendsSpout) EnableSpout();
         ApplyBackgroundWithoutController();
         stepMeter = gameObject.AddComponent<FacialMocapHeadStepMeter>();
@@ -70,6 +72,27 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
         frameInterval = 1f / options.Fps;
         nextFrameRealtime = startRealtime;
         Debug.Log($"[DemoCapture] 시작: {options.OutputFolder}, {options.Seconds}초, {options.Fps}fps");
+    }
+
+    // 녹화 재생기 대신 빌드에서 꺼 둔 실시간 수신기를 켜 표정 공급원으로 바꾸고, 받은 원본 패킷도 기록한다.
+    // 애니메이터가 Start에서 공급원을 구독하므로 그보다 앞선 Awake에서 바꾼다.
+    private void UseLiveInput()
+    {
+        var receiver = FindObjectOfType<UDPReceiver>(true);
+        var target = FindObjectOfType<iFacialMocapAnimator>();
+        if (receiver == null || target == null)
+            throw new ArgumentException("씬에 UDPReceiver 또는 iFacialMocapAnimator가 없어 실시간 입력을 쓸 수 없습니다.");
+
+        if (replayer != null) replayer.enabled = false;
+        replayer = null;
+        receiver.enabled = true;
+        target.packetSource = receiver;
+
+        var packetRecorder = gameObject.AddComponent<FacialMocapPacketRecorder>();
+        packetRecorder.receiver = receiver;
+        packetRecorder.fileNamePrefix = LiveRecordingPrefix;
+        packetRecorder.recordOnStart = true;
+        Debug.Log($"[DemoCapture] 실시간 입력 사용: 포트 {receiver.port}, iPhone {receiver.iPhoneIPAddress}");
     }
 
     // 방송 컨트롤러가 없는 씬(네트워크 확인 빌드)에서도 -broadcast-background를 적용한다.

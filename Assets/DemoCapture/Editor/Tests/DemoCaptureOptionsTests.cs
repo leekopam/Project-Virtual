@@ -62,6 +62,15 @@ public class DemoCaptureOptionsTests
         Assert.Throws<ArgumentException>(() => DemoCaptureOptions.Parse(new[] { "-capture-out", "o", name, value }));
     }
 
+    [Test]
+    public void Parse_LiveInputIsOffUnlessRequested_AndRejectsReplayArguments()
+    {
+        Assert.That(DemoCaptureOptions.Parse(new[] { "-capture-out", "o" }).UsesLiveInput, Is.False);
+        Assert.That(DemoCaptureOptions.Parse(new[] { "-capture-out", "o", "-capture-live", "1" }).UsesLiveInput, Is.True);
+        Assert.Throws<ArgumentException>(() =>
+            DemoCaptureOptions.Parse(new[] { "-capture-out", "o", "-capture-live", "1", "-capture-recording", "a.txt" }));
+    }
+
     [TestCase("-capture-seconds", "NaN")]
     [TestCase("-capture-seconds", "Infinity")]
     public void Parse_RejectsNonFiniteSeconds(string name, string value)
