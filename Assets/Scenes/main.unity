@@ -394,7 +394,7 @@ MonoBehaviour:
   cameraRig: {fileID: 1671398209}
   interactionPlayer: {fileID: 288972926}
   expressionFadeSeconds: 0.15
-  showStats: 1
+  showStats: 0
 --- !u!4 &473823134
 Transform:
   m_ObjectHideFlags: 0

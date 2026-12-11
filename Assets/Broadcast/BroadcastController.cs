@@ -38,7 +38,8 @@ public sealed class BroadcastController : MonoBehaviour
     [Min(0.01f)] public float expressionFadeSeconds = 0.15f;
 
     [Header("화면 통계")]
-    public bool showStats = true;
+    [Tooltip("Spout 송출 화면에도 함께 나가므로 기본은 꺼 둔다(F12로 전환)")]
+    public bool showStats;
 
     private int activeExpression = BroadcastHotkeys.NoExpression; // 핫키로 고른 표정
     private int shownExpression = BroadcastHotkeys.NoExpression;  // 표정 층에 실려 있는 표정(바꿀 때는 꺼진 뒤 교체)

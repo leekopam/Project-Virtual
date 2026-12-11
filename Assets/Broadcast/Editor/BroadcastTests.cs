@@ -78,4 +78,18 @@ public class BroadcastTests
             Assert.That(FacialMocapArKitNames.Ordered, Does.Contain(arKit), $"{preset.Label}: {name}");
         }
     }
+
+    [Test]
+    public void 상태_표시는_송출_화면에_섞이지_않도록_기본으로_꺼져_있다()
+    {
+        var go = new GameObject("BroadcastControllerTest");
+        try
+        {
+            Assert.That(go.AddComponent<BroadcastController>().showStats, Is.False);
+        }
+        finally
+        {
+            Object.DestroyImmediate(go);
+        }
+    }
 }
