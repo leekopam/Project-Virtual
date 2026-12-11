@@ -15,6 +15,8 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
 
     private const int FrameWidth = 1920;  // 시연 영상(1080p)에서 확대 없이 쓰도록 같은 크기로 저장
     private const int FrameHeight = 1080;
+    // PNG 인코딩이 JPG보다 느려 전체 크기로는 초당 약 9장에 그친다. 영상에서 절반 폭 패널로만 쓰므로 절반 크기로 저장한다.
+    private const int AlphaFrameDivisor = 2;
     private const int DepthBufferBits = 24;
     private const int JpgQuality = 90;
     private const int FailureExitCode = 1;
@@ -28,6 +30,8 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
     private FacialMocapHeadStepMeter stepMeter;
     private RenderTexture renderTarget;
     private Texture2D readback;
+    private int frameWidth;
+    private int frameHeight;
     private readonly StringBuilder values = new StringBuilder(ValuesHeader + "\n");
     private float startRealtime;
     private long startUnixMilliseconds;
@@ -65,8 +69,12 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
         if (options.SendsSpout) EnableSpout();
         ApplyBackgroundWithoutController();
         stepMeter = gameObject.AddComponent<FacialMocapHeadStepMeter>();
-        renderTarget = new RenderTexture(FrameWidth, FrameHeight, DepthBufferBits);
-        readback = new Texture2D(FrameWidth, FrameHeight, TextureFormat.RGB24, false);
+        int divisor = options.SavesAlpha ? AlphaFrameDivisor : 1;
+        frameWidth = FrameWidth / divisor;
+        frameHeight = FrameHeight / divisor;
+        renderTarget = new RenderTexture(frameWidth, frameHeight, DepthBufferBits);
+        // 투명 저장은 카메라 배경의 알파(0)를 그대로 남기도록 RGBA로 읽는다.
+        readback = new Texture2D(frameWidth, frameHeight, options.SavesAlpha ? TextureFormat.RGBA32 : TextureFormat.RGB24, false);
         startRealtime = Time.realtimeSinceStartup;
         startUnixMilliseconds = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         frameInterval = 1f / options.Fps;
@@ -189,13 +197,14 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
 
         RenderTexture previousActive = RenderTexture.active;
         RenderTexture.active = renderTarget;
-        readback.ReadPixels(new Rect(0, 0, FrameWidth, FrameHeight), 0, 0);
+        readback.ReadPixels(new Rect(0, 0, frameWidth, frameHeight), 0, 0);
         readback.Apply();
         RenderTexture.active = previousActive;
 
         try
         {
-            File.WriteAllBytes(Path.Combine(options.OutputFolder, $"{frameIndex:D5}.jpg"), readback.EncodeToJPG(JpgQuality));
+            string file = Path.Combine(options.OutputFolder, $"{frameIndex:D5}.{(options.SavesAlpha ? "png" : "jpg")}");
+            File.WriteAllBytes(file, options.SavesAlpha ? readback.EncodeToPNG() : readback.EncodeToJPG(JpgQuality));
             return true;
         }
         catch (Exception exception) when (FacialMocapRecordingFiles.IsFileAccessError(exception))

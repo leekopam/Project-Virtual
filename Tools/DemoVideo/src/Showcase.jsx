@@ -67,7 +67,7 @@ const Scene = ({ id, seconds, values, metrics, plan }) => {
     case "loss": return <Loss values={values} start={plan.loss} startTen={plan.lossTen} seconds={seconds} />;
     case "camera": return <Camera values={values} start={plan.camera} />;
     case "props": return <Props values={values} start={plan.props} startHost={plan.propsHost} seconds={seconds} />;
-    case "alpha": return <Alpha />;
+    case "alpha": return <Alpha values={values} />;
     case "warudo": return <Warudo start={plan.warudo} />;
     case "architecture": return <Architecture />;
     default: return <End metrics={metrics} plan={plan} />;
@@ -376,16 +376,25 @@ const Props = ({ values, start, startHost, seconds }) => {
 
 // ---- 04 방송: 투명 배경 합성 ----
 const OBS_VIDEO = staticFile("session/obs/obs_broadcast.mp4");
-const OBS_START_SECONDS = 15.5;   // OBS 녹화에서 고개를 좌우로 돌리는 구간(녹화 약 29~37초)
-// 왼쪽: 투명 모드 출력(알파 0 부분을 체크무늬로 표시한 캡처), 오른쪽: 같은 출력을 받은 OBS 녹화.
-const ALPHA_CHECKER = evidence("alpha_checker.png");
-const Alpha = () => {
+const OBS_START_SECONDS = 22.3;   // OBS 녹화에서 고개를 좌우로 돌리는 구간(녹화 약 29.5~37.5초)
+// 왼쪽: 투명 모드 출력(-capture-alpha 1로 저장한 PNG, 알파 0 부분을 체크무늬로 표시), 오른쪽: 같은 녹화를 받은 OBS 녹화.
+// 두 캡처는 따로 실행해 시작 시각이 다르므로, 화면 변화량을 맞춰 구한 차이로 같은 순간을 나란히 보여 준다.
+// 투명 출력 캡처 시각 = OBS 영상 시각 + 이 값. OBS 로그 녹화 시작(7.21초 늦음)과 화면 변화량 상관(최대 0.969, 7.22초)이 일치.
+const ALPHA_SYNC_SECONDS = 7.22;
+const CHECKER = "repeating-conic-gradient(#c9ced6 0% 25%, #f2f4f7 0% 50%) 0 0 / 32px 32px";
+const alphaFrame = (frame) => staticFile(`session/alpha_send/${String(frame).padStart(5, "0")}.png`);
+const Alpha = ({ values }) => {
   const panelH = PAIR_H;
+  const sendRow = rowNow(values, "alpha_send", OBS_START_SECONDS + useSeconds() + ALPHA_SYNC_SECONDS);
   return (
     <>
       <ChapterTag number="04" name="방송 · 투명 배경으로 OBS 합성" />
       <ProofBadge mode="OBS 녹화" speed="1.0배속" style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
-      <Panel src={ALPHA_CHECKER} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="보내는 화면 · 배경 투명" />
+      <Panel x={SAFE_X} y={TOP} w={HALF_W} h={panelH}>
+        <div style={{ position: "absolute", inset: 0, background: CHECKER }} />
+        {sendRow ? <Img src={alphaFrame(sendRow.frame)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} /> : null}
+        <div style={{ position: "absolute", left: 20, top: 20 }}><Pill>보내는 화면 · 배경 투명</Pill></div>
+      </Panel>
       <Panel x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} active>
         <OffthreadVideo src={OBS_VIDEO} startFrom={OBS_START_SECONDS * FPS} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         <div style={{ position: "absolute", left: 20, top: 20 }}><Pill active>OBS 방송 화면</Pill></div>

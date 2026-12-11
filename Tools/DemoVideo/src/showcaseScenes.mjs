@@ -19,7 +19,7 @@ export const SHOWCASE_SCENES = [
 
 export const SHOWCASE_RUNS = ["hook_live", "avatar_filter_on", "avatar_filter_off", "avatar_dropout",
   "net_loss0_host", "net_loss0_client", "net_loss10_client", "net_camera_client",
-  "net_props_host", "net_props_client"];
+  "net_props_host", "net_props_client", "alpha_send"];
 
 // 필터 장면: 1배속 구간 뒤 같은 구간을 느리게 다시 보여 준다(화면에 배속 표기).
 // 녹화(live-20261211-161028.txt): 13초 왼쪽 -40°, 14초 오른쪽 +23°, 16초 아래 -48°로 빠르게 돌리는 구간

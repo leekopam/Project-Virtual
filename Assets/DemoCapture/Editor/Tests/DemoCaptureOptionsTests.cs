@@ -35,6 +35,14 @@ public class DemoCaptureOptionsTests
     }
 
     [Test]
+    public void Parse_AlphaPngIsOffUnlessRequested()
+    {
+        Assert.That(DemoCaptureOptions.Parse(new[] { "-capture-out", "o" }).SavesAlpha, Is.False);
+        Assert.That(DemoCaptureOptions.Parse(new[] { "-capture-out", "o", "-capture-alpha", "1" }).SavesAlpha, Is.True);
+        Assert.Throws<ArgumentException>(() => DemoCaptureOptions.Parse(new[] { "-capture-out", "o", "-capture-alpha", "2" }));
+    }
+
+    [Test]
     public void Parse_SpoutIsOffUnlessRequested()
     {
         Assert.That(DemoCaptureOptions.Parse(new[] { "-capture-out", "o" }).SendsSpout, Is.False);
