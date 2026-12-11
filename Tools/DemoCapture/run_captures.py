@@ -35,6 +35,7 @@ CLIENT_DELAY_SECONDS = 8         # 호스트 세션이 열린 뒤 클라이언�
 CAMERA_CYCLE_SECONDS = 6
 CLIENT_SECONDS = 44           # 클라이언트 접속에 약 15초가 걸려 실제 아바타 화면은 약 29초
 HOST_SECONDS = CLIENT_DELAY_SECONDS + CLIENT_SECONDS + 4
+CLIENT_BACKGROUND = "solidcolor"  # 원격 PC만 단색 배경: 두 화면이 서로 다른 실행본임을 영상에서 구분
 
 # (이름, 추가 인자, 캡처 초): 같은 녹화를 조건만 바꿔 재생한다.
 AVATAR_RUNS = [
@@ -71,7 +72,7 @@ def run_network(smoke_dir: Path):
         try:
             time.sleep(CLIENT_DELAY_SECONDS)
             client = subprocess.run([str(exe), "-batchmode", "-fusion-mode", "client", "-smoke-seconds", str(CLIENT_SECONDS + 2),
-                                     *camera_args,
+                                     *camera_args, "-broadcast-background", CLIENT_BACKGROUND,
                                      "-capture-out", str(client_out), "-capture-seconds", str(CLIENT_SECONDS),
                                      "-logFile", str(client_out / "player.log")], timeout=PROCESS_TIMEOUT)
             check(client.returncode == 0, f"net_{name} 클라이언트 실행 실패")

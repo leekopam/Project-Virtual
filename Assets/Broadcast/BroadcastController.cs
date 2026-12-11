@@ -29,7 +29,8 @@ public sealed class BroadcastController : MonoBehaviour
 
     [Header("배경·조명")]
     public BackgroundMode background = BackgroundMode.Skybox;
-    public Color backgroundColor = new Color(0.19f, 0.3f, 0.47f, 1f);
+    public static readonly Color DefaultBackgroundColor = new Color(0.19f, 0.3f, 0.47f, 1f);
+    public Color backgroundColor = DefaultBackgroundColor;
     public Light keyLight;
     public Color lightColor = new Color(1f, 0.957f, 0.839f, 1f);
     [Range(0f, 3f)] public float lightIntensity = 1f;
@@ -102,7 +103,7 @@ public sealed class BroadcastController : MonoBehaviour
         // vSync가 켜져 있으면 targetFrameRate가 무시되므로 상한을 쓸 때만 끄고, 상한을 풀면 원래 값으로 돌린다.
         QualitySettings.vSyncCount = targetFrameRate > 0 ? 0 : originalVSyncCount;
 
-        ApplyBackground(Camera.main);
+        ApplyBackground(Camera.main, background, backgroundColor);
         if (keyLight != null)
         {
             keyLight.color = lightColor;
@@ -165,7 +166,8 @@ public sealed class BroadcastController : MonoBehaviour
         Debug.Log($"[Broadcast] 측정 fps {smoothedFps:0.0} / 상한 {targetFrameRate} / 백그라운드 갱신 {Application.runInBackground}");
     }
 
-    private void ApplyBackground(Camera targetCamera)
+    // 방송 컨트롤러가 없는 씬(네트워크 확인 빌드)도 같은 규칙으로 배경을 바꿀 수 있게 공개한다.
+    public static void ApplyBackground(Camera targetCamera, BackgroundMode background, Color backgroundColor)
     {
         if (targetCamera == null) return;
 

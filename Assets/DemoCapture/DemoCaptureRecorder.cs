@@ -61,6 +61,7 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
         replayer = FindObjectOfType<FacialMocapPacketReplayer>();
         ApplyReplayOptions();
         if (options.SendsSpout) EnableSpout();
+        ApplyBackgroundWithoutController();
         stepMeter = gameObject.AddComponent<FacialMocapHeadStepMeter>();
         renderTarget = new RenderTexture(FrameWidth, FrameHeight, DepthBufferBits);
         readback = new Texture2D(FrameWidth, FrameHeight, TextureFormat.RGB24, false);
@@ -69,6 +70,19 @@ public sealed class DemoCaptureRecorder : MonoBehaviour
         frameInterval = 1f / options.Fps;
         nextFrameRealtime = startRealtime;
         Debug.Log($"[DemoCapture] 시작: {options.OutputFolder}, {options.Seconds}초, {options.Fps}fps");
+    }
+
+    // 방송 컨트롤러가 없는 씬(네트워크 확인 빌드)에서도 -broadcast-background를 적용한다.
+    // 원격 PC만 배경을 바꿔 찍으면 두 화면이 서로 다른 실행본이라는 것이 드러난다.
+    private static void ApplyBackgroundWithoutController()
+    {
+        string[] arguments = Environment.GetCommandLineArgs();
+        bool isRequested = Array.IndexOf(arguments, BroadcastController.BackgroundArgument) >= 0;
+        if (!isRequested || FindObjectOfType<BroadcastController>() != null) return;
+
+        var mode = BroadcastController.ReadBackgroundArgument(arguments, BroadcastController.BackgroundMode.Skybox);
+        BroadcastController.ApplyBackground(Camera.main, mode, BroadcastController.DefaultBackgroundColor);
+        Debug.Log($"[DemoCapture] 배경 {mode} 적용");
     }
 
     // OBS 시연 녹화용: 빌드에서 꺼 둔 Spout 송출을 켠다.

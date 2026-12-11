@@ -13,6 +13,28 @@ public class BroadcastTests
     }
 
     [Test]
+    public void ApplyBackground_SetsCameraClearForEachMode()
+    {
+        var camera = new GameObject("배경 시험 카메라").AddComponent<Camera>();
+        try
+        {
+            BroadcastController.ApplyBackground(camera, BroadcastController.BackgroundMode.SolidColor, BroadcastController.DefaultBackgroundColor);
+            Assert.That(camera.clearFlags, Is.EqualTo(CameraClearFlags.SolidColor));
+            Assert.That(camera.backgroundColor, Is.EqualTo(BroadcastController.DefaultBackgroundColor));
+
+            BroadcastController.ApplyBackground(camera, BroadcastController.BackgroundMode.Transparent, BroadcastController.DefaultBackgroundColor);
+            Assert.That(camera.backgroundColor.a, Is.EqualTo(0f));
+
+            BroadcastController.ApplyBackground(camera, BroadcastController.BackgroundMode.Skybox, BroadcastController.DefaultBackgroundColor);
+            Assert.That(camera.clearFlags, Is.EqualTo(CameraClearFlags.Skybox));
+        }
+        finally
+        {
+            Object.DestroyImmediate(camera.gameObject);
+        }
+    }
+
+    [Test]
     public void BackgroundArgument_KeepsSceneSettingWhenMissingOrInvalid()
     {
         var keep = BroadcastController.BackgroundMode.SolidColor;
