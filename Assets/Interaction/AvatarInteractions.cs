@@ -57,9 +57,9 @@ public static class AvatarInteractions
     // 맞은 머리가 밀렸다 돌아오는 움직임(VTube Studio 던지기 도구의 넉백·복귀, Warudo 피격 반응을 참고).
     // 0.07초에 가장 크게 밀리고 약 0.4초 안에 원래 자세로 돌아온다. 소품마다 더하고, 겹쳐도 상한을 넘지 않는다.
     public const float KnockPeakSeconds = 0.07f;
-    public const float KnockPitchDegrees = 9f;  // 이마를 맞아 고개가 뒤로 젖혀지는 각도
-    public const float KnockRollDegrees = 7f;   // 맞은 반대쪽으로 갸웃하는 각도
-    public const float KnockYawDegrees = 6f;    // 맞은 반대쪽으로 고개가 돌아가는 각도
+    public const float KnockPitchDegrees = 16f; // 이마를 맞아 고개가 뒤로 젖혀지는 각도
+    public const float KnockRollDegrees = 12f;  // 맞은 반대쪽으로 갸웃하는 각도
+    public const float KnockYawDegrees = 10f;   // 맞은 반대쪽으로 고개가 돌아가는 각도
     public const float KnockMaxScale = 1.6f;    // 연달아 맞아도 한 번의 1.6배까지만 밀린다
 
     // 던지기: 0.15초 간격으로 4개를 던지고, 마지막 소품이 맞은 뒤 0.8초까지 놀란 표정을 이어 간다.

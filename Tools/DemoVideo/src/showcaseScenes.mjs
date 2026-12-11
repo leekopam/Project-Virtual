@@ -35,7 +35,7 @@ export const HOOK_START = 34.5;                             // 37.6초 왼쪽 -5
 export const HOOK_PHONE_OFFSET = 17.8167;
 export const CAMERA_START = 17.0;                           // 19.0초에 카메라 전환(원격 화면 프레임 차이로 확인)
 export const DROPOUT_START = 81.0;                          // 82초 왼쪽 -51°, 83.6초 오른쪽 +44°로 멈춘 채 83.9초 입력 끊김(끊김 조건만 녹화를 여기서 끝냄)
-export const PROPS_START = 6.7;                             // 원격 화면 기준 7.2초 음식 4개 던지기(첫 명중 약 7.6초), 10.2초 쓰다듬기
+export const PROPS_START = 11.15;                           // 원격 화면 기준 11.65초 음식 4개 던지기(첫 명중 약 12.05초), 14.65초 쓰다듬기
 export const WARUDO_START = 6.0;                            // Warudo 창 녹화(warudo_video/warudo.mp4)에서 고개를 크게 돌리는 구간(녹화 약 12~19초)
 
 export const showcaseFrames = (scene) => Math.round(scene.seconds * FPS);

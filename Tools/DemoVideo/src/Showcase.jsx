@@ -340,9 +340,9 @@ const Camera = ({ values, start }) => (
 // ---- 04 방송: 소품 ----
 // 네트워크 확인 빌드의 자동 상호작용(-auto-interaction 3)으로 3초마다 던지기·쓰다듬기를 번갈아 실행한 캡처.
 // 원격 화면 기준 사건 시각(초). 음식 4개가 1초 안에 연달아 맞아 1배속 뒤 던지기 순간을 느리게 다시 보여 준다.
-const PROP_EVENTS = [[7.2, "음식 4개 던짐"], [10.2, "쓰다듬기"], [13.2, "음식 4개 던짐"]];
+const PROP_EVENTS = [[11.65, "음식 4개 던짐"], [14.65, "쓰다듬기"], [17.65, "음식 4개 던짐"]];
 const PROPS_PLAY = 5;
-const PROPS_REPLAY = { start: 7.4, span: 0.9 };
+const PROPS_REPLAY = { start: 11.85, span: 0.9 };
 const EVENT_SHOW = 1.2;
 const Props = ({ values, start, startHost, seconds }) => {
   const panelH = PAIR_H;
