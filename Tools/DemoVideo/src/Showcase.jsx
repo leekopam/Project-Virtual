@@ -156,8 +156,8 @@ const IPhone = ({ values, start }) => {
           </Enter>
         ))}
       </div>
-      <Band x={SAFE_X} y={TOP + panelH + 36} w={panelW} title="표정 52가지와 고개 방향을 실시간으로">
-        iPhone 앱(iFacialMocap) 녹화를 실제와 같은 경로로 재생
+      <Band x={SAFE_X} y={TOP + panelH + 36} w={panelW} title="고개 방향과 입 모양을 그대로 전달">
+        iPhone 앱(iFacialMocap) 녹화를 실시간 입력과 같은 처리 과정으로 재생
       </Band>
     </>
   );
@@ -315,9 +315,9 @@ const Remote = ({ values, metrics, plan, seconds }) => {
       <ProofBadge seconds={t} speed={isReplay ? `${rate.toFixed(1)}배속 다시 보기` : "1.0배속"} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <Panel src={host ? frameFile("net_loss0_host", host.frame) : null} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="호스트 PC" />
       <Panel src={client ? frameFile("net_loss0_client", client.frame) : null} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH}
-        label="원격 PC · 배경은 원격 설정" active verdict={isReplay && plan.remoteLag !== null ? `약 ${plan.remoteLag.toFixed(2)}초 뒤 따라옴` : null} />
+        label="원격 PC · 배경만 다르게 설정" active verdict={isReplay && plan.remoteLag !== null ? `약 ${plan.remoteLag.toFixed(2)}초 뒤 따라옴` : null} />
       <div style={{ position: "absolute", left: SAFE_X, top: chartY - 50, fontSize: TYPE.small, color: C.sub }}>
-        {isReplay ? "같은 순간의 고개 좌우 각도 · 점선이 지금 화면" : "두 PC의 고개 좌우 각도 (같은 시각으로 맞춤)"}
+        {isReplay ? "같은 순간의 고개 좌우 각도 · 점선은 지금 보이는 순간" : "두 PC의 고개 좌우 각도 (같은 시각으로 맞춤)"}
       </div>
       <LineChart x={SAFE_X + 80} y={chartY} w={1080} h={190} from={from} to={to} until={isReplay ? to : t} cursor={isReplay ? t : undefined}
         min={-60} max={60} unit="°" ticks={[-50, 0, 50]}
@@ -345,7 +345,7 @@ const Loss = ({ values, metrics, start, startTen }) => {
     <>
       <ChapterTag number="03" name="원격 · 패킷 손실에도 끊기지 않음" />
       <ProofBadge seconds={t} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
-      <CapturePanel run="net_loss0_client" values={values} start={start} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="손실 0%" active />
+      <CapturePanel run="net_loss0_client" values={values} start={start} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="입력 손실 0%" active />
       <CapturePanel run="net_loss10_client" values={values} start={startTen} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} label="입력 손실 10%" tone={C.warn} />
       <Band x={SAFE_X} y={TOP + panelH + 36} w={W - SAFE_X * 2} title="입력 10%를 잃어도 원격 화면은 그대로">
         {ratio ? `빠른 고개 움직임(상위 5% 속도) ${zero} → ${ten}°/s, 차이 ${ratio}배` : null}
@@ -435,10 +435,10 @@ const Warudo = ({ start }) => {
 // ---- 구조 ----
 const NODES = [
   ["입력", "iPhone(iFacialMocap) · 웹캠(MediaPipe)"],
-  ["처리", "검증 · One Euro 필터 · 끊김 판정"],
-  ["아바타", "VRM 1.0 표정 52개 · 머리·눈"],
+  ["처리", "잘못된 값 거르기 · 떨림 필터 · 끊김 판정"],
+  ["아바타", "VRM 1.0 · 표정·머리·눈 적용"],
 ];
-const OUTPUTS = [["Photon Fusion", "원격 시청 · 한 번에 70바이트"], ["Spout2", "OBS 투명 합성"], ["VMC", "Warudo 등 방송 앱"]];
+const OUTPUTS = [["Photon Fusion", "원격 PC 동기화"], ["Spout2", "OBS 투명 합성"], ["VMC", "Warudo 등 방송 앱"]];
 const Architecture = () => (
   <>
     <ChapterTag number="05" name="구조" />
@@ -462,7 +462,10 @@ const Node = ({ title, detail, active, compact }) => (
   <div style={{ width: compact ? 420 : 340, padding: compact ? "18px 26px" : "34px 26px", borderRadius: 20, background: C.surface,
     border: `${active ? 2 : 1}px solid ${active ? C.accent : C.line}` }}>
     <div style={{ fontSize: compact ? 34 : TYPE.label, fontWeight: 700 }}>{title}</div>
-    <div style={{ fontSize: TYPE.small, color: C.sub, marginTop: 8, lineHeight: 1.45 }}>{detail}</div>
+    {/* 항목이 줄 중간에서 끊기지 않게 " · " 단위로 한 줄씩 둔다 */}
+    <div style={{ fontSize: TYPE.small, color: C.sub, marginTop: 8, lineHeight: 1.45 }}>
+      {detail.split(" · ").map((item) => <div key={item} style={{ whiteSpace: "nowrap" }}>{item}</div>)}
+    </div>
   </div>
 );
 
