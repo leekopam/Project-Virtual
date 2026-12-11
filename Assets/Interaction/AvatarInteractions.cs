@@ -15,10 +15,14 @@ public sealed class AvatarInteractionSpec
     public readonly float ReactionStart;    // 반응 표정이 시작하는 시점
     public readonly float ReactionSeconds;  // 반응 표정 길이
     public readonly IReadOnlyDictionary<string, float> ReactionWeights; // iFacialMocap 이름, 0~100
+    public readonly int PropCount;          // 한 번에 나오는 소품 수(던지기는 연달아 던지는 개수)
+    public readonly float PropInterval;     // 소품끼리 출발 간격(초)
 
     public AvatarInteractionSpec(AvatarInteractionKind kind, float propSeconds, float reactionStart, float reactionSeconds,
-        IReadOnlyDictionary<string, float> reactionWeights)
+        IReadOnlyDictionary<string, float> reactionWeights, int propCount = 1, float propInterval = 0f)
     {
+        PropCount = Mathf.Max(1, propCount);
+        PropInterval = Mathf.Max(0f, propInterval);
         Kind = kind;
         PropSeconds = propSeconds;
         ReactionStart = reactionStart;
@@ -26,7 +30,8 @@ public sealed class AvatarInteractionSpec
         ReactionWeights = reactionWeights;
     }
 
-    public float TotalSeconds => Mathf.Max(PropSeconds, ReactionStart + ReactionSeconds);
+    public float LastPropStart => (PropCount - 1) * PropInterval;
+    public float TotalSeconds => Mathf.Max(LastPropStart + PropSeconds, ReactionStart + ReactionSeconds);
 }
 
 public readonly struct AvatarInteractionState
@@ -49,14 +54,21 @@ public static class AvatarInteractions
     public const float ReactionRampInSeconds = 0.08f;
     public const float ReactionRampOutSeconds = 0.2f;
 
+    // 던지기: 0.15초 간격으로 4개를 던지고, 마지막 소품이 맞은 뒤 0.8초까지 놀란 표정을 이어 간다.
+    private const int ThrowCount = 4;
+    private const float ThrowInterval = 0.15f;
+    private const float ThrowFlightSeconds = 0.45f;
+    private const float ThrowReactionAfterLastHit = 0.8f;
+
     private static readonly AvatarInteractionSpec ThrowSpec = new AvatarInteractionSpec(
-        AvatarInteractionKind.Throw, propSeconds: 0.45f, reactionStart: 0.45f, reactionSeconds: 0.8f,
+        AvatarInteractionKind.Throw, propSeconds: ThrowFlightSeconds, reactionStart: ThrowFlightSeconds,
+        reactionSeconds: (ThrowCount - 1) * ThrowInterval + ThrowReactionAfterLastHit,
         new Dictionary<string, float>
         {
             ["eyeWide_L"] = 100f, ["eyeWide_R"] = 100f,
             ["browInnerUp"] = 90f, ["browOuterUp_L"] = 80f, ["browOuterUp_R"] = 80f,
             ["jawOpen"] = 45f, ["mouthFunnel"] = 40f,
-        });
+        }, ThrowCount, ThrowInterval);
 
     private static readonly AvatarInteractionSpec PetSpec = new AvatarInteractionSpec(
         AvatarInteractionKind.Pet, propSeconds: 1.6f, reactionStart: 0.2f, reactionSeconds: 1.5f,
@@ -77,8 +89,42 @@ public static class AvatarInteractions
         bool isActive = elapsedSeconds >= 0f && elapsedSeconds < spec.TotalSeconds;
         if (!isActive) return new AvatarInteractionState(false, elapsedSeconds < 0f ? 0f : 1f, 0f);
 
-        float propProgress = Mathf.Clamp01(elapsedSeconds / spec.PropSeconds);
-        return new AvatarInteractionState(true, propProgress, ReactionBlend(spec, elapsedSeconds));
+        return new AvatarInteractionState(true, PropProgress(spec, 0, elapsedSeconds), ReactionBlend(spec, elapsedSeconds));
+    }
+
+    // index번째 소품의 진행도: 출발 전 0, 비행 중 0~1, 소품 구간이 끝나면 1.
+    public static float PropProgress(AvatarInteractionSpec spec, int index, float elapsedSeconds)
+    {
+        return Mathf.Clamp01((elapsedSeconds - index * spec.PropInterval) / spec.PropSeconds);
+    }
+
+    // 시드가 같으면 어느 PC에서든 같은 소품 순서를 고른다(원격 화면도 같은 소품을 보게). 바로 앞과 같은 소품은 피한다.
+    public static int[] PickProps(int seed, int count, int catalogSize)
+    {
+        var picks = new int[catalogSize > 0 ? Mathf.Max(0, count) : 0];
+        for (int i = 0; i < picks.Length; i++)
+        {
+            int pick = (int)(Hash(seed, i) % (uint)catalogSize);
+            bool repeatsPrevious = i > 0 && catalogSize > 1 && pick == picks[i - 1];
+            picks[i] = repeatsPrevious ? (pick + 1) % catalogSize : pick;
+        }
+
+        return picks;
+    }
+
+    // 정수만 쓰는 해시라 런타임·플랫폼이 달라도 같은 값이 나온다(System.Random 구현 차이 회피).
+    private static uint Hash(int seed, int index)
+    {
+        unchecked
+        {
+            uint h = (uint)seed * 0x9E3779B1u + (uint)index * 0x85EBCA77u;
+            h ^= h >> 16;
+            h *= 0x7FEB352Du;
+            h ^= h >> 15;
+            h *= 0x846CA68Bu;
+            h ^= h >> 16;
+            return h;
+        }
     }
 
     private static float ReactionBlend(AvatarInteractionSpec spec, float elapsedSeconds)

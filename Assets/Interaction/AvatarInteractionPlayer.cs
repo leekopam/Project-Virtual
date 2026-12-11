@@ -1,20 +1,30 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-// 상호작용 하나를 재생한다: 소품(공·손)을 머리 기준으로 움직이고, 반응 표정을 애니메이터 표정 층에 섞는다.
+// 상호작용을 재생한다: 소품(음식·손)을 머리 기준으로 움직이고, 반응 표정을 애니메이터 표정 층에 섞는다.
+// 여러 번 요청하면 동시에 재생한다(최대 MaxRuns개). 반응 표정 모양은 가장 최근 상호작용, 세기는 재생 중인 것 중 가장 센 값을 따른다.
 // 머리 뼈 위치가 확정된 뒤 소품을 붙이도록 애니메이터·VRM보다 늦게 실행한다.
 // 원격 화면에서는 애니메이터가 꺼져 있어 표정 층이 쓰이지 않고, 반응 표정은 호스트가 보낸 프레임으로 보인다.
 [DefaultExecutionOrder(iFacialMocapAnimator.ExecutionOrder + 50)]
 public sealed class AvatarInteractionPlayer : MonoBehaviour
 {
+    public const string ThrowPropName = "InteractionProp";
+    public const string HandPropName = "InteractionHand";
+    public const int MaxRuns = 3; // 던지기 4개 × 3 = 화면 소품 최대 12개
+
     private const string ReactionLayerName = FacialMocapExpressionLayers.ReactionLayer;
     // 화면 옆에서 날아오게 얼굴 옆·약간 앞에서 출발한다(정면 클로즈업 카메라 뒤에서 출발하면 비행이 안 보인다).
     private const float ThrowStartDistance = 0.25f;  // 얼굴 앞 거리(m)
     private const float ThrowStartSide = 1.1f;
     private const float ThrowStartHeight = 0.25f;
+    private const float ThrowStartHeightStep = 0.08f; // 연달아 던질 때 출발 높이를 번갈아 바꾼다
     private const float ThrowArcHeight = 0.25f;
     private const float ThrowBallDiameter = 0.09f;
+    private const float ThrowPropSize = 0.11f;        // 음식 모델의 가장 긴 변(m)
+    private const float ThrowSpinDegreesPerSecond = 540f;
     private const float HitAboveHead = 0.07f;   // 머리 뼈는 목 쪽이라 이마 높이로 올린다
     private const float HitFrontOfHead = 0.11f; // 머리 안쪽이 아니라 이마 앞을 맞힌다
+    private const float HitSpread = 0.04f;      // 날아온 쪽으로 맞는 위치를 조금 비켜 소품끼리 겹치지 않게 한다
     private const float FallSeconds = 0.6f;
     private const float FallGravity = 9.8f;
     private const float FallBackSpeed = 0.6f;
@@ -25,24 +35,63 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
     private static readonly Color BallColor = new Color(1f, 0.55f, 0.2f);
     private static readonly Color HandColor = new Color(1f, 0.85f, 0.75f);
     private static readonly int ColorProperty = Shader.PropertyToID("_Color");
-    private const string PropShaderName = "Sprites/Default"; // 빌드에 항상 포함되는 조명 없는 셰이더(소품이 역광에서 어둡게 보이지 않게)
-    private static Material propMaterial;
+    private const string PrimitiveShaderName = "Sprites/Default"; // 빌드에 항상 포함되는 조명 없는 셰이더(소품이 역광에서 어둡게 보이지 않게)
+    private const string PropFolder = "InteractionProps";              // Resources 아래 음식 모델(Kenney Food Kit, CC0)
+    private const string PropMaterialPath = "InteractionPropMaterial"; // 음식 모델 공용 조명 없는 머티리얼
+    private static Material primitiveMaterial;
+    private static Material foodMaterial;
+    private static GameObject[] propCatalog;
 
     public iFacialMocapAnimator animator;
     [Tooltip("비어 있으면 애니메이터의 머리 뼈를 씁니다.")]
     public Transform headBone;
 
-    private AvatarInteractionSpec current;
-    private float startTime;
-    private Transform prop;
-    private Vector3 throwStart;
-    private Vector3 hitPoint;
+    // 재생 중인 상호작용 하나. 소품별 출발점·맞는 위치·회전을 따로 가진다.
+    private sealed class Run
+    {
+        public readonly AvatarInteractionSpec Spec;
+        public readonly float StartTime;
+        public readonly Transform[] Props;
+        public readonly Vector3[] Starts;
+        public readonly Vector3[] HitPoints;
+        public readonly float[] Sides; // 날아오는 쪽: 오른쪽 1, 왼쪽 -1
 
-    public bool IsPlaying => current != null;
+        public Run(AvatarInteractionSpec spec, float startTime)
+        {
+            Spec = spec;
+            StartTime = startTime;
+            Props = new Transform[spec.PropCount];
+            Starts = new Vector3[spec.PropCount];
+            HitPoints = new Vector3[spec.PropCount];
+            Sides = new float[spec.PropCount];
+        }
+    }
+
+    private readonly List<Run> runs = new List<Run>();
+
+    public bool IsPlaying => runs.Count > 0;
     public int PlayCount { get; private set; }
 
-    // 재생 중에 다시 불리면 처음부터 다시 재생한다.
+    public int SpawnedPropCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (Run run in runs)
+            foreach (Transform prop in run.Props)
+                if (prop != null) count++;
+            return count;
+        }
+    }
+
+    // 로컬 단축키용: 재생 횟수를 시드로 쓴다.
     public void Play(AvatarInteractionKind kind)
+    {
+        Play(kind, PlayCount);
+    }
+
+    // 시드가 같으면 같은 소품이 같은 순서로 나온다(원격 화면은 호스트와 같은 순번을 시드로 쓴다).
+    public void Play(AvatarInteractionKind kind, int seed)
     {
         Transform head = ResolveHead();
         if (head == null)
@@ -51,33 +100,52 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
             return;
         }
 
-        Stop();
-        current = AvatarInteractions.Get(kind);
-        startTime = Time.time;
-        PlayCount++;
+        if (runs.Count >= MaxRuns) EndRun(0); // 가장 오래된 상호작용부터 지운다
 
-        hitPoint = HitPoint(head); // 첫 프레임에 비행이 이미 끝났어도 맞는 위치가 정해져 있게 한다
-        throwStart = head.position + AvatarRoot.forward * ThrowStartDistance + AvatarRoot.right * ThrowStartSide + Vector3.up * ThrowStartHeight;
-        prop = CreateProp(kind);
+        var run = new Run(AvatarInteractions.Get(kind), Time.time);
+        int[] picks = AvatarInteractions.PickProps(seed, run.Spec.PropCount, PropCatalog().Length);
+        for (int i = 0; i < run.Props.Length; i++)
+        {
+            run.Sides[i] = ((seed + i) & 1) == 0 ? 1f : -1f;
+            run.HitPoints[i] = HitPoint(head, run.Sides[i]); // 첫 프레임에 비행이 이미 끝났어도 맞는 위치가 정해져 있게 한다
+            run.Starts[i] = head.position + AvatarRoot.forward * ThrowStartDistance + AvatarRoot.right * (ThrowStartSide * run.Sides[i])
+                + Vector3.up * (ThrowStartHeight + (i % 2) * ThrowStartHeightStep);
+            run.Props[i] = kind == AvatarInteractionKind.Pet ? CreateHandProp() : CreateThrowProp(picks.Length > 0 ? picks[i] : -1);
+            run.Props[i].position = run.Starts[i];
+            run.Props[i].gameObject.SetActive(false); // 출발 시각이 되면 보인다
+        }
+
+        runs.Add(run);
+        PlayCount++;
+        // 표정 모양만 바꾸고 세기는 유지한다(연달아 눌러도 앞 소품이 맞는 동안 놀란 표정이 끊기지 않게).
         if (animator != null)
-            animator.ExpressionLayers.Set(ReactionLayerName, current.ReactionWeights, 0f);
+            animator.ExpressionLayers.Set(ReactionLayerName, run.Spec.ReactionWeights, animator.ExpressionLayers.BlendOf(ReactionLayerName));
     }
 
     private void LateUpdate()
     {
-        if (current == null) return;
-
-        float elapsed = Time.time - startTime;
-        AvatarInteractionState state = AvatarInteractions.Evaluate(current, elapsed);
-        if (animator != null) animator.ExpressionLayers.SetBlend(ReactionLayerName, state.ReactionBlend);
-        if (!state.IsActive)
-        {
-            Stop();
-            return;
-        }
+        if (runs.Count == 0) return;
 
         Transform head = ResolveHead();
-        if (head != null && prop != null) MoveProp(head, elapsed, state.PropProgress);
+        float reactionBlend = 0f;
+        for (int r = runs.Count - 1; r >= 0; r--)
+        {
+            Run run = runs[r];
+            float elapsed = Time.time - run.StartTime;
+            AvatarInteractionState state = AvatarInteractions.Evaluate(run.Spec, elapsed);
+            reactionBlend = Mathf.Max(reactionBlend, state.ReactionBlend);
+            if (!state.IsActive)
+            {
+                EndRun(r);
+                continue;
+            }
+
+            if (head == null) continue;
+            for (int i = 0; i < run.Props.Length; i++)
+                if (run.Props[i] != null) MoveProp(run, i, head, elapsed);
+        }
+
+        if (animator != null) animator.ExpressionLayers.SetBlend(ReactionLayerName, reactionBlend);
     }
 
     private Transform AvatarRoot => animator != null ? animator.transform : transform;
@@ -87,73 +155,155 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
         Stop();
     }
 
-    private void MoveProp(Transform head, float elapsed, float progress)
+    private void MoveProp(Run run, int index, Transform head, float elapsed)
     {
-        if (current.Kind == AvatarInteractionKind.Pet)
+        Transform prop = run.Props[index];
+        float propElapsed = elapsed - index * run.Spec.PropInterval;
+        float progress = AvatarInteractions.PropProgress(run.Spec, index, elapsed);
+        if (propElapsed < 0f)
         {
-                        float swing = Mathf.Sin(elapsed * PetStrokesPerSecond * 2f * Mathf.PI) * PetHandSwing;
+            prop.gameObject.SetActive(false); // 아직 출발 전
+            return;
+        }
+
+        if (run.Spec.Kind == AvatarInteractionKind.Pet)
+        {
+            float swing = Mathf.Sin(propElapsed * PetStrokesPerSecond * 2f * Mathf.PI) * PetHandSwing;
             prop.position = head.position + Vector3.up * PetHandHeight + AvatarRoot.right * swing;
             prop.rotation = AvatarRoot.rotation;
             prop.gameObject.SetActive(progress < 1f);
             return;
         }
 
+        // 날아가는 동안 굴러가듯 회전한다.
+        prop.rotation = Quaternion.Euler(propElapsed * ThrowSpinDegreesPerSecond, propElapsed * ThrowSpinDegreesPerSecond * 0.6f, 0f);
         if (progress < 1f)
         {
             // 출발점 → 이마로 포물선 비행. 맞는 위치는 매 프레임 머리를 따라간다.
-            hitPoint = HitPoint(head);
-            Vector3 position = Vector3.Lerp(throwStart, hitPoint, progress);
+            run.HitPoints[index] = HitPoint(head, run.Sides[index]);
+            Vector3 position = Vector3.Lerp(run.Starts[index], run.HitPoints[index], progress);
             position.y += ThrowArcHeight * 4f * progress * (1f - progress);
             prop.position = position;
+            prop.gameObject.SetActive(true);
             return;
         }
 
         // 맞은 뒤에는 뒤로 튕기며 떨어진다.
-        float t = elapsed - current.PropSeconds;
-        Vector3 back = (throwStart - hitPoint).normalized;
-        prop.position = hitPoint + back * (FallBackSpeed * t) + Vector3.down * (0.5f * FallGravity * t * t);
+        float t = propElapsed - run.Spec.PropSeconds;
+        Vector3 back = (run.Starts[index] - run.HitPoints[index]).normalized;
+        prop.position = run.HitPoints[index] + back * (FallBackSpeed * t) + Vector3.down * (0.5f * FallGravity * t * t);
         prop.gameObject.SetActive(t < FallSeconds);
     }
 
-    private Vector3 HitPoint(Transform head)
+    private Vector3 HitPoint(Transform head, float side)
     {
-        return head.position + Vector3.up * HitAboveHead + AvatarRoot.forward * HitFrontOfHead;
+        return head.position + Vector3.up * HitAboveHead + AvatarRoot.forward * HitFrontOfHead + AvatarRoot.right * (HitSpread * side);
     }
 
-    private Transform CreateProp(AvatarInteractionKind kind)
+    // 음식 모델을 하나 만든다. 회전 중심이 모델 가운데가 되도록 빈 부모 아래에 둔다. 모델이 없으면 주황색 공을 쓴다.
+    private static Transform CreateThrowProp(int catalogIndex)
+    {
+        GameObject[] catalog = PropCatalog();
+        if (catalogIndex < 0 || catalogIndex >= catalog.Length)
+            return CreatePrimitiveProp(ThrowPropName, Vector3.one * ThrowBallDiameter, BallColor);
+
+        var holder = new GameObject(ThrowPropName).transform;
+        GameObject model = Instantiate(catalog[catalogIndex], holder);
+        Material material = PropMaterial();
+        Renderer[] renderers = model.GetComponentsInChildren<Renderer>();
+        foreach (Renderer modelRenderer in renderers)
+        {
+            if (material == null) break;
+            var materials = new Material[modelRenderer.sharedMaterials.Length];
+            for (int i = 0; i < materials.Length; i++) materials[i] = material;
+            modelRenderer.sharedMaterials = materials;
+        }
+        foreach (Collider modelCollider in model.GetComponentsInChildren<Collider>())
+            DestroyForCurrentMode(modelCollider); // 시간표로 움직이므로 물리 충돌을 쓰지 않는다
+
+        FitToSize(model.transform, renderers, ThrowPropSize);
+        return holder;
+    }
+
+    // 모델 크기가 제각각이라 가장 긴 변을 size로 맞추고, 중심을 부모 원점에 둔다.
+    private static void FitToSize(Transform model, Renderer[] renderers, float size)
+    {
+        if (renderers.Length == 0) return;
+
+        Bounds bounds = WorldBounds(renderers);
+        float longest = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
+        if (longest > 0f) model.localScale *= size / longest;
+        model.position -= WorldBounds(renderers).center - model.parent.position;
+    }
+
+    private static Bounds WorldBounds(Renderer[] renderers)
+    {
+        Bounds bounds = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+        return bounds;
+    }
+
+    private static Transform CreateHandProp()
+    {
+        return CreatePrimitiveProp(HandPropName, PetHandScale, HandColor);
+    }
+
+    private static Transform CreatePrimitiveProp(string name, Vector3 scale, Color color)
     {
         var visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        visual.name = kind == AvatarInteractionKind.Pet ? "InteractionHand" : "InteractionBall";
-        DestroyForCurrentMode(visual.GetComponent<Collider>()); // 시간표로 움직이므로 물리 충돌을 쓰지 않는다
-        visual.transform.localScale = kind == AvatarInteractionKind.Pet ? PetHandScale : Vector3.one * ThrowBallDiameter;
-        visual.transform.position = throwStart;
+        visual.name = name;
+        DestroyForCurrentMode(visual.GetComponent<Collider>());
+        visual.transform.localScale = scale;
         // 공유 머티리얼을 복제하지 않고 색만 바꾼다(소품마다 머티리얼이 새로 생기는 누수 방지).
         Renderer propRenderer = visual.GetComponent<Renderer>();
-        propRenderer.sharedMaterial = PropMaterial(propRenderer.sharedMaterial);
+        propRenderer.sharedMaterial = PrimitiveMaterial(propRenderer.sharedMaterial);
         var colorBlock = new MaterialPropertyBlock();
-        colorBlock.SetColor(ColorProperty, kind == AvatarInteractionKind.Pet ? HandColor : BallColor);
+        colorBlock.SetColor(ColorProperty, color);
         propRenderer.SetPropertyBlock(colorBlock);
         return visual.transform;
     }
 
-    // 재생 중인 상호작용을 끝내고 소품을 지운다.
+    // 재생 중인 상호작용을 모두 끝내고 소품을 지운다.
     public void Stop()
     {
-        if (prop != null) DestroyForCurrentMode(prop.gameObject);
-        prop = null;
-        current = null;
+        for (int r = runs.Count - 1; r >= 0; r--) EndRun(r);
         if (animator != null) animator.ExpressionLayers.SetBlend(ReactionLayerName, 0f);
     }
 
-    // 소품 공용 머티리얼. 셰이더를 못 찾으면 기본 머티리얼을 그대로 쓴다.
-    private static Material PropMaterial(Material fallback)
+    private void EndRun(int index)
     {
-        if (propMaterial != null) return propMaterial;
+        Run run = runs[index];
+        foreach (Transform prop in run.Props)
+            if (prop != null) DestroyForCurrentMode(prop.gameObject);
+        runs.RemoveAt(index);
+    }
 
-        Shader shader = Shader.Find(PropShaderName);
+    // 이름순으로 정렬해 어느 PC에서든 같은 순번이 같은 모델을 가리키게 한다.
+    public static GameObject[] PropCatalog()
+    {
+        if (propCatalog != null) return propCatalog;
+
+        propCatalog = Resources.LoadAll<GameObject>(PropFolder);
+        System.Array.Sort(propCatalog, (a, b) => string.CompareOrdinal(a.name, b.name));
+        Debug.Log($"[Interaction] 던지기 소품 {propCatalog.Length}종을 불러왔습니다.");
+        return propCatalog;
+    }
+
+    public static Material PropMaterial()
+    {
+        if (foodMaterial == null) foodMaterial = Resources.Load<Material>(PropMaterialPath);
+        return foodMaterial;
+    }
+
+    // 공·손 공용 머티리얼. 셰이더를 못 찾으면 기본 머티리얼을 그대로 쓴다.
+    private static Material PrimitiveMaterial(Material fallback)
+    {
+        if (primitiveMaterial != null) return primitiveMaterial;
+
+        Shader shader = Shader.Find(PrimitiveShaderName);
         if (shader == null) return fallback;
-        propMaterial = new Material(shader) { name = "InteractionProp" };
-        return propMaterial;
+        primitiveMaterial = new Material(shader) { name = "InteractionPrimitive" };
+        return primitiveMaterial;
     }
 
     // 에디트 모드(테스트)에서는 Destroy를 쓸 수 없어 즉시 삭제한다.

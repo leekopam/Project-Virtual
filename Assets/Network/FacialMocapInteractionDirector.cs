@@ -61,7 +61,7 @@ public sealed class FacialMocapInteractionDirector : NetworkBehaviour
         if (player == null || playedSequence == Sequence) return;
 
         playedSequence = Sequence;
-        player.Play((AvatarInteractionKind)Kind);
+        player.Play((AvatarInteractionKind)Kind, Sequence); // 순번이 같으면 모든 화면에서 같은 소품이 나온다
     }
 
     private static float ReadAutoInterval()

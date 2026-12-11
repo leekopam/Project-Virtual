@@ -346,10 +346,10 @@ const Camera = ({ values, start }) => (
 
 // ---- 04 방송: 소품 ----
 // 네트워크 확인 빌드의 자동 상호작용(-auto-interaction 3)으로 3초마다 던지기·쓰다듬기를 번갈아 실행한 캡처.
-// 원격 화면 기준 사건 시각(초). 공은 약 0.5초만 보여 1배속 뒤 던지기 순간을 느리게 다시 보여 준다.
-const PROP_EVENTS = [[10.2, "소품 던짐"], [13.2, "쓰다듬기"], [16.2, "소품 던짐"]];
+// 원격 화면 기준 사건 시각(초). 음식 4개가 1초 안에 연달아 맞아 1배속 뒤 던지기 순간을 느리게 다시 보여 준다.
+const PROP_EVENTS = [[12.3, "음식 4개 던짐"], [15.3, "쓰다듬기"], [18.3, "음식 4개 던짐"]];
 const PROPS_PLAY = 5;
-const PROPS_REPLAY = { start: 9.9, span: 1.1 };
+const PROPS_REPLAY = { start: 12.5, span: 0.9 };
 const EVENT_SHOW = 1.2;
 const Props = ({ values, start, startHost, seconds }) => {
   const panelH = PAIR_H;
@@ -367,8 +367,8 @@ const Props = ({ values, start, startHost, seconds }) => {
       <ProofBadge seconds={t} speed={isReplay ? `${rate.toFixed(2)}배속 다시 보기` : "1.0배속"} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <Panel src={host ? frameFile("net_props_host", host.frame) : null} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="호스트 PC" verdict={event?.[1]} />
       <Panel src={client ? frameFile("net_props_client", client.frame) : null} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} label="원격 PC" active verdict={event?.[1]} />
-      <Band x={SAFE_X} y={TOP + panelH + 40} w={W - SAFE_X * 2} title="던진 소품과 쓰다듬기에 아바타가 반응">
-        원격 PC도 같은 순서로 반응
+      <Band x={SAFE_X} y={TOP + panelH + 40} w={W - SAFE_X * 2} title="연달아 날아온 음식과 쓰다듬기에 아바타가 반응">
+        원격 PC에도 같은 음식이 같은 순서로 날아옴
       </Band>
     </>
   );
