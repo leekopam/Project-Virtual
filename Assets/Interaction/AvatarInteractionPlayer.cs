@@ -124,7 +124,7 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
     {
         var visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         visual.name = kind == AvatarInteractionKind.Pet ? "InteractionHand" : "InteractionBall";
-        DestroyObject(visual.GetComponent<Collider>()); // 시간표로 움직이므로 물리 충돌을 쓰지 않는다
+        DestroyForCurrentMode(visual.GetComponent<Collider>()); // 시간표로 움직이므로 물리 충돌을 쓰지 않는다
         visual.transform.localScale = kind == AvatarInteractionKind.Pet ? PetHandScale : Vector3.one * ThrowBallDiameter;
         visual.transform.position = throwStart;
         // 공유 머티리얼을 복제하지 않고 색만 바꾼다(소품마다 머티리얼이 새로 생기는 누수 방지).
@@ -139,7 +139,7 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
     // 재생 중인 상호작용을 끝내고 소품을 지운다.
     public void Stop()
     {
-        if (prop != null) DestroyObject(prop.gameObject);
+        if (prop != null) DestroyForCurrentMode(prop.gameObject);
         prop = null;
         current = null;
         if (animator != null) animator.ExpressionLayers.SetBlend(ReactionLayerName, 0f);
@@ -157,7 +157,7 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
     }
 
     // 에디트 모드(테스트)에서는 Destroy를 쓸 수 없어 즉시 삭제한다.
-    private static void DestroyObject(Object target)
+    private static void DestroyForCurrentMode(Object target)
     {
         if (Application.isPlaying) Destroy(target);
         else DestroyImmediate(target);
