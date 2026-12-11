@@ -21,7 +21,7 @@ export const SHOWCASE_SCENES = [
 
 export const SHOWCASE_RUNS = ["avatar_filter_on", "avatar_filter_off", "avatar_dropout",
   "net_loss0_host", "net_loss0_client", "net_loss10_client", "net_camera_client",
-  "net_props_host", "net_props_client", "warudo"];
+  "net_props_host", "net_props_client"];
 
 // 필터 장면: 1배속 구간 뒤 같은 구간을 느리게 다시 보여 준다(화면에 배속 표기).
 export const FILTER_PLAY = { start: 9.5, seconds: 5 };
@@ -30,7 +30,7 @@ export const HOOK_START = 5.0;                              // 고개를 크게 
 export const CAMERA_START = 15.3;                           // 17.3초에 카메라 전환(1080p 재캡처 프레임 차이로 확인)
 export const DROPOUT_START = 37.0;                          // 마지막 패킷 약 40초, 복귀 시작 약 41초
 export const PROPS_START = 12.8;                            // 원격 화면 기준 13.8초 던지기, 16.8초 쓰다듬기, 19.9초 던지기
-export const WARUDO_START = 3.0;                            // Warudo 창 캡처에서 고개를 크게 돌리는 구간
+export const WARUDO_START = 5.0;                            // Warudo 창 녹화(warudo_video/warudo.mp4)에서 고개를 크게 돌리는 구간
 
 export const showcaseFrames = (scene) => Math.round(scene.seconds * FPS);
 export const showcaseTotal = () => SHOWCASE_SCENES.reduce((sum, scene) => sum + showcaseFrames(scene), 0);

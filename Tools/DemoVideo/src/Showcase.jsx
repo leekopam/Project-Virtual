@@ -66,7 +66,7 @@ const Scene = ({ id, seconds, values, metrics, plan }) => {
     case "camera": return <Camera values={values} start={plan.camera} />;
     case "props": return <Props values={values} start={plan.props} startHost={plan.propsHost} />;
     case "alpha": return <Alpha />;
-    case "warudo": return <Warudo values={values} start={plan.warudo} />;
+    case "warudo": return <Warudo start={plan.warudo} />;
     case "architecture": return <Architecture />;
     default: return <End metrics={metrics} />;
   }
@@ -395,16 +395,20 @@ const Alpha = () => {
 };
 
 // ---- 04 방송: Warudo ----
-// Warudo 창(1280x715)을 원래 크기로 초당 약 10장 캡처했다. 확대하지 않도록 같은 크기로 놓는다.
+// OBS 창 캡처(Windows Graphics Capture)로 Warudo 창만 1280x720·30fps 녹화했다. 확대하지 않도록 같은 크기로 놓는다.
+const WARUDO_VIDEO = staticFile("session/warudo_video/warudo.mp4");
 const WARUDO_W = 1280;
-const WARUDO_H = 715;
-const Warudo = ({ values, start }) => {
+const WARUDO_H = 720;
+const Warudo = ({ start }) => {
   const railX = SAFE_X + WARUDO_W + 48;
   return (
     <>
       <ChapterTag number="04" name="방송 · Warudo로 VMC 송신" />
-      <ProofBadge mode="Warudo 실제 화면" note="초당 약 10장 캡처" seconds={start + useSeconds()} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
-      <CapturePanel run="warudo" values={values} start={start} x={SAFE_X} y={TOP} w={WARUDO_W} h={WARUDO_H} label="Warudo 화면" active />
+      <ProofBadge mode="Warudo 화면 녹화" seconds={start + useSeconds()} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
+      <Panel x={SAFE_X} y={TOP} w={WARUDO_W} h={WARUDO_H} active>
+        <OffthreadVideo src={WARUDO_VIDEO} startFrom={Math.round(start * FPS)} muted style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
+        <div style={{ position: "absolute", left: 20, top: 20 }}><Pill active>Warudo 화면</Pill></div>
+      </Panel>
       <div style={{ position: "absolute", left: railX, top: TOP, width: W - SAFE_X - railX }}>
         <Enter><div style={{ fontSize: TYPE.label, fontWeight: 700, lineHeight: 1.35 }}>VMC로 Warudo에 보내도 같은 방향으로 움직입니다</div></Enter>
         <Enter delay={10}><div style={{ fontSize: TYPE.small, color: C.sub, marginTop: 24, lineHeight: 1.6 }}>같은 녹화를 VMC로 보내 Warudo 아바타의 고개를 움직임</div></Enter>
