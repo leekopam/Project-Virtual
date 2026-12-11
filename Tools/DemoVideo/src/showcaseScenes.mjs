@@ -12,25 +12,36 @@ export const SHOWCASE_SCENES = [
   { id: "remote", seconds: 10 },
   { id: "loss", seconds: 6 },
   { id: "camera", seconds: 6 },
-  { id: "props", seconds: 5 },
-  { id: "alpha", seconds: 6 },
-  { id: "warudo", seconds: 6 },
+  { id: "props", seconds: 8 },
+  { id: "alpha", seconds: 8 },
+  { id: "warudo", seconds: 7 },
   { id: "architecture", seconds: 7 },
   { id: "end", seconds: 5 },
 ];
 
 export const SHOWCASE_RUNS = ["avatar_filter_on", "avatar_filter_off", "avatar_dropout",
-  "net_loss0_host", "net_loss0_client", "net_loss10_client", "net_camera_client"];
+  "net_loss0_host", "net_loss0_client", "net_loss10_client", "net_camera_client",
+  "net_props_host", "net_props_client", "warudo"];
 
 // 필터 장면: 1배속 구간 뒤 같은 구간을 느리게 다시 보여 준다(화면에 배속 표기).
 export const FILTER_PLAY = { start: 9.5, seconds: 5 };
 export const FILTER_REPLAY = { start: 10.75, span: 1.5 };   // 1.5초 구간을 남은 시간 동안 재생
 export const HOOK_START = 5.0;                              // 고개를 크게 돌리는 7.4초 전후
-export const CAMERA_START = 14.5;                           // 16.4초에 카메라 전환(프레임 차이로 확인)
+export const CAMERA_START = 15.3;                           // 17.3초에 카메라 전환(1080p 재캡처 프레임 차이로 확인)
 export const DROPOUT_START = 37.0;                          // 마지막 패킷 약 40초, 복귀 시작 약 41초
+export const PROPS_START = 12.8;                            // 원격 화면 기준 13.8초 던지기, 16.8초 쓰다듬기, 19.9초 던지기
+export const WARUDO_START = 3.0;                            // Warudo 창 캡처에서 고개를 크게 돌리는 구간
 
 export const showcaseFrames = (scene) => Math.round(scene.seconds * FPS);
 export const showcaseTotal = () => SHOWCASE_SCENES.reduce((sum, scene) => sum + showcaseFrames(scene), 0);
+
+/** 멈춰 있을 때 떨림(°/s, 중앙값)의 필터 전후 값과 감소율(%). 측정이 없으면 null. */
+export function jitterSummary(metrics) {
+  const before = metrics.avatar?.filter_off?.still_median;
+  const after = metrics.avatar?.filter_on?.still_median;
+  const isMeasured = typeof before === "number" && typeof after === "number" && before > 0;
+  return isMeasured ? { before, after, percent: Math.round(((after - before) / before) * 100) } : null;
+}
 
 /** 느린 재생 배속: 구간 길이 / 재생 시간. */
 export const replayRate = (sceneSeconds) => FILTER_REPLAY.span / (sceneSeconds - FILTER_PLAY.seconds);
@@ -63,5 +74,9 @@ export function planShowcase(values, starts) {
     loss,
     lossTen: sameRecordingTime(loss, starts, "net_loss0", "net_loss10"),
     camera: CAMERA_START,
+    props: PROPS_START,
+    propsHost: starts.net_props_client && starts.net_props_host
+      ? alignedTime(PROPS_START, starts.net_props_client, starts.net_props_host) : PROPS_START,
+    warudo: WARUDO_START,
   };
 }

@@ -39,7 +39,14 @@ async function loadShowcaseProps() {
     const text = await fetchText(`${run}/values.csv`);
     values[run] = text ? parseValues(text) : [];
   }
-  return { props: { values, metrics, plan: planShowcase(values, metrics.starts ?? {}) } };
+  // metrics.json에 없는 실행본(소품 캡처)은 summary.txt의 시작 시각으로 호스트·원격을 맞춘다.
+  const starts = { ...(metrics.starts ?? {}) };
+  for (const run of ["net_props_host", "net_props_client"]) {
+    const summary = starts[run] ? null : await fetchText(`${run}/summary.txt`);
+    const match = summary?.match(/start_unix_ms=(\d+)/);
+    if (match) starts[run] = Number(match[1]);
+  }
+  return { props: { values, metrics, plan: planShowcase(values, starts) } };
 }
 
 const SHOWCASE_EMPTY = { values: {}, metrics: {}, plan: planShowcase({}, {}) };

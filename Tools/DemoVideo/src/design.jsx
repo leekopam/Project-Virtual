@@ -22,7 +22,7 @@ export const C = {
   live: "#FF5A5F",
   warn: "#FFB454",     // 문제 상태(필터 끔 등). 색만으로 구분하지 않도록 판정 문구를 함께 쓴다
 };
-export const TYPE = { headline: 72, label: 40, chapter: 32, stat: 120, unit: 40, small: 28 };
+export const TYPE = { headline: 72, label: 40, chapter: 32, stat: 120, unit: 40, small: 32 };  // small: 휴대폰 시청 기준 최소 글자 크기
 export const NUMERIC = { fontVariantNumeric: "tabular-nums" };
 
 export const frameFile = (run, frame) => staticFile(`session/${run}/${String(frame).padStart(5, "0")}.jpg`);

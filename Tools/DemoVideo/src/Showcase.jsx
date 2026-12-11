@@ -1,7 +1,7 @@
-import { AbsoluteFill, Img, interpolate, Series, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Img, interpolate, OffthreadVideo, Series, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 
-import { C, Canvas, ChapterTag, GAP, H, LineChart, NUMERIC, Panel, Pill, ProofBadge, SAFE_X, SAFE_Y, TYPE, W, frameFile } from "./design.jsx";
-import { FILTER_PLAY, FILTER_REPLAY, DROPOUT_START, HOOK_START, replayRate, SHOWCASE_SCENES, showcaseFrames } from "./showcaseScenes.mjs";
+import { C, Canvas, ChapterTag, GAP, H, Legend, LineChart, NUMERIC, Panel, Pill, ProofBadge, SAFE_X, SAFE_Y, TYPE, W, frameFile } from "./design.jsx";
+import { jitterSummary, FILTER_PLAY, FILTER_REPLAY, DROPOUT_START, HOOK_START, replayRate, SHOWCASE_SCENES, showcaseFrames } from "./showcaseScenes.mjs";
 import { FPS, rowAt } from "./timeline.mjs";
 
 // 시연 영상 1차본. 원칙: 캐릭터는 가리지 않고(정보는 화면 밖 띠·레일), 실제 녹화엔 재생 방식·배속을 화면 안에 표기,
@@ -59,14 +59,14 @@ const Scene = ({ id, seconds, values, metrics, plan }) => {
     case "title": return <Title />;
     case "iphone": return <IPhone values={values} start={plan.iphone} />;
     case "webcam": return <Webcam />;
-    case "filter": return <Filter values={values} seconds={seconds} />;
+    case "filter": return <Filter values={values} seconds={seconds} jitter={jitterSummary(metrics)} />;
     case "dropout": return <Dropout values={values} metrics={metrics} />;
     case "remote": return <Remote values={values} plan={plan} />;
     case "loss": return <Loss values={values} metrics={metrics} start={plan.loss} startTen={plan.lossTen} />;
     case "camera": return <Camera values={values} start={plan.camera} />;
-    case "props": return <Props />;
+    case "props": return <Props values={values} start={plan.props} startHost={plan.propsHost} />;
     case "alpha": return <Alpha />;
-    case "warudo": return <Warudo />;
+    case "warudo": return <Warudo values={values} start={plan.warudo} />;
     case "architecture": return <Architecture />;
     default: return <End metrics={metrics} />;
   }
@@ -107,7 +107,7 @@ const Hook = ({ values }) => {
       <div style={{ position: "absolute", left: SAFE_X, top: SAFE_Y, fontSize: TYPE.chapter, fontWeight: 700 }}>Project Virtual</div>
       <ProofBadge seconds={t} style={{ right: SAFE_X, top: SAFE_Y }} />
       <div style={{ position: "absolute", right: half + 40, top: SAFE_Y, textAlign: "right" }}>
-        <div style={{ fontSize: TYPE.small, color: C.sub }}>머리 좌우 회전(적용 값)</div>
+        <div style={{ fontSize: TYPE.small, color: C.sub }}>아바타 고개 각도</div>
         <div style={{ fontSize: 88, fontWeight: 700, ...NUMERIC }}>{row ? row.yaw.toFixed(1) : "-"}°</div>
       </div>
       <div style={{ position: "absolute", left: SAFE_X, bottom: SAFE_Y + 40 }}>
@@ -119,11 +119,11 @@ const Hook = ({ values }) => {
 };
 
 // ---- 제목 ----
-const TITLE_CHIPS = ["iPhone · 웹캠 얼굴 추적", "떨림 필터", "Photon Fusion 원격 동기화", "OBS · Warudo 출력"];
+const TITLE_CHIPS = ["iPhone·웹캠 얼굴 추적", "떨림 필터", "원격 동기화", "OBS·Warudo 출력"];
 const Title = () => (
   <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", gap: 28 }}>
     <Enter><div style={{ fontSize: 120, fontWeight: 800, letterSpacing: -1 }}>Project Virtual</div></Enter>
-    <Enter delay={8}><div style={{ fontSize: TYPE.label, color: C.sub }}>얼굴 추적을 VRM 아바타와 원격 시청·방송 화면까지 잇는 1인 버추얼 방송 도구</div></Enter>
+    <Enter delay={8}><div style={{ fontSize: TYPE.label, color: C.sub }}>얼굴 움직임만으로 아바타 방송을 하는 도구</div></Enter>
     <Enter delay={18} style={{ display: "flex", gap: 16, marginTop: 20 }}>
       {TITLE_CHIPS.map((chip) => <Pill key={chip}>{chip}</Pill>)}
     </Enter>
@@ -144,7 +144,7 @@ const IPhone = ({ values, start }) => {
       <ProofBadge seconds={t} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <CapturePanel run="avatar_filter_on" values={values} start={start} x={SAFE_X} y={TOP} w={panelW} h={panelH} label="Unity 아바타" active />
       <div style={{ position: "absolute", left: railX, top: TOP, width: W - SAFE_X - railX }}>
-        <Enter><div style={{ fontSize: TYPE.small, color: C.sub, marginBottom: 24 }}>iPhone이 보낸 값 (실시간 적용)</div></Enter>
+        <Enter><div style={{ fontSize: TYPE.small, color: C.sub, marginBottom: 24 }}>iPhone이 보낸 값</div></Enter>
         {meters.map(([name, v, range], i) => (
           <Enter key={name} delay={6 + i * 4} style={{ marginBottom: 34 }}>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: TYPE.small }}>
@@ -154,8 +154,8 @@ const IPhone = ({ values, start }) => {
           </Enter>
         ))}
       </div>
-      <Band x={SAFE_X} y={TOP + panelH + 36} w={panelW} title="52개 표정 + 머리·눈 회전을 UDP로 받아 VRM 1.0 아바타에 적용">
-        실기기 녹화를 같은 적용 경로로 재생한 화면
+      <Band x={SAFE_X} y={TOP + panelH + 36} w={panelW} title="표정 52가지와 고개 방향을 실시간으로">
+        iPhone 앱(iFacialMocap) 녹화를 실제와 같은 경로로 재생
       </Band>
     </>
   );
@@ -185,9 +185,8 @@ const Webcam = () => {
       <Panel src={evidence("remote3_host_00700.jpg")} label="웹캠(C920) 호스트" x={SAFE_X} y={TOP} w={HALF_W} h={panelH} />
       <Panel src={evidence("remote3_client_00620.jpg")} label="원격 PC" active x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} />
       <div style={{ position: "absolute", left: SAFE_X, top: TOP + panelH + 50, display: "flex", gap: 96 }}>
-        <Enter delay={6}><Stat value="iPhone 없이" label="MediaPipe 얼굴 랜드마크로 같은 패킷 생성" /></Enter>
-        <Enter delay={12}><Stat value="0.999" label="호스트·원격 머리 각도 상관 (45초 실측)" color={C.accent} /></Enter>
-        <Enter delay={18}><Stat value="≤ 0.5°" label="세 축 평균 오차" /></Enter>
+        <Enter delay={6}><Stat value="iPhone 없이" label="MediaPipe가 웹캠 영상에서 얼굴을 읽음" /></Enter>
+        <Enter delay={12}><Stat value="0.999" label="두 PC의 고개 각도 일치도 (1이면 완전 일치)" color={C.accent} /></Enter>
       </div>
     </>
   );
@@ -211,7 +210,7 @@ const DirectionDots = ({ rows, color, until, x, y, w }) => {
   );
 };
 
-const Filter = ({ values, seconds }) => {
+const Filter = ({ values, seconds, jitter }) => {
   const s = useSeconds();
   const isReplay = s >= FILTER_PLAY.seconds;
   const rate = isReplay ? replayRate(seconds) : 1;
@@ -219,8 +218,8 @@ const Filter = ({ values, seconds }) => {
   const panelH = 640;
   const bandY = TOP + panelH + 36;
   const sides = [
-    { run: "avatar_filter_off", label: "필터 끔", tone: C.warn, verdict: "덜컹거림", detail: "프레임 간 이동량 변화 0.66° · 정지 떨림 2.1°/s", color: C.warn },
-    { run: "avatar_filter_on", label: "필터 켬 (One Euro)", active: true, verdict: "부드러움", detail: "0.08° (-88%) · 0.97°/s (-54%)", color: C.accent },
+    { run: "avatar_filter_off", label: "필터 끔", tone: C.warn, verdict: "덜컹거림", detail: jitter ? `점 간격이 들쭉날쭉 · 멈춰도 떨림 ${jitter.before}°/s` : "점 간격이 들쭉날쭉", color: C.warn },
+    { run: "avatar_filter_on", label: "필터 켬 (One Euro)", active: true, verdict: "부드러움", detail: jitter ? `점 간격이 고름 · 떨림 ${jitter.after}°/s (${jitter.percent}%)` : "점 간격이 고름", color: C.accent },
   ];
   return (
     <>
@@ -234,7 +233,7 @@ const Filter = ({ values, seconds }) => {
             <Panel src={row ? frameFile(side.run, row.frame) : null} label={side.label} tone={side.tone} active={side.active} x={x} y={TOP} w={HALF_W} h={panelH} />
             <div style={{ position: "absolute", left: x + 8, top: bandY, width: HALF_W - 16, display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
               <span style={{ fontSize: TYPE.label, fontWeight: 700, color: side.color }}>{side.verdict}</span>
-              <span style={{ fontSize: TYPE.small, color: C.sub }}>고개 방향 · 프레임마다 점 하나</span>
+              {i === 0 ? <span style={{ fontSize: TYPE.small, color: C.sub }}>점 하나 = 한 프레임의 고개 방향</span> : null}
             </div>
             <DirectionDots rows={values[side.run] ?? []} color={side.color} until={t} x={x + 8} y={bandY + 66} w={HALF_W - 16} />
             <div style={{ position: "absolute", left: x + 8, top: bandY + 136, fontSize: TYPE.small, color: C.sub, ...NUMERIC }}>{side.detail}</div>
@@ -264,9 +263,7 @@ const Dropout = ({ values, metrics }) => {
       <CapturePanel run="avatar_dropout" values={values} start={DROPOUT_START} x={SAFE_X} y={TOP} w={panelW} h={panelH}
         label={isReceiving ? "입력 수신 중" : "입력 끊김"} tone={isReceiving ? undefined : C.warn} active={isReceiving} />
       <div style={{ position: "absolute", left: railX, top: TOP, width: W - SAFE_X - railX, display: "flex", flexDirection: "column", gap: 40 }}>
-        <Enter><Stat value={typeof dropout.delay_s === "number" ? `${dropout.delay_s}초` : "-"} label="마지막 패킷 뒤 기본 표정 복귀 시작" color={C.accent} /></Enter>
-        <Enter delay={8}><Stat value="1.2초 이내" label="목표 기준" /></Enter>
-        <Enter delay={16}><div style={{ fontSize: TYPE.small, color: C.sub, lineHeight: 1.6 }}>자세를 잠시 유지한 뒤<br />기본 표정·깜빡임·호흡으로</div></Enter>
+        <Enter><Stat value={typeof dropout.delay_s === "number" ? `${dropout.delay_s}초` : "-"} label="입력이 끊긴 뒤 기본 표정으로 돌아가기 시작 (목표 1.2초 이내)" color={C.accent} /></Enter>
       </div>
       <Timeline x={SAFE_X} y={TOP + panelH + 50} w={panelW} from={DROPOUT_START} to={DROPOUT_START + 7} now={t} lastPacket={lastPacket} recovery={recovery} />
     </>
@@ -307,15 +304,16 @@ const Remote = ({ values, plan }) => {
       <ProofBadge seconds={t} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <CapturePanel run="net_loss0_host" values={values} start={plan.remoteHost} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="호스트 PC" />
       <CapturePanel run="net_loss0_client" values={values} start={plan.remote} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} label="원격 PC" active />
-      <div style={{ position: "absolute", left: SAFE_X, top: chartY - 50, fontSize: TYPE.small, color: C.sub }}>머리 좌우 각도 · 두 PC를 같은 실제 시각으로 정렬</div>
+      <div style={{ position: "absolute", left: SAFE_X, top: chartY - 50, fontSize: TYPE.small, color: C.sub }}>두 PC의 고개 좌우 각도 (같은 시각으로 맞춤)</div>
       <LineChart x={SAFE_X + 80} y={chartY} w={1080} h={190} from={plan.remote} to={plan.remote + 10} until={t} min={-60} max={60} unit="°" ticks={[-50, 0, 50]}
         series={[
           { rows: values.net_loss0_host ?? [], key: "yaw", shift, color: C.muted, width: 8 },
           { rows: values.net_loss0_client ?? [], key: "yaw", color: C.accent, width: 4 },
         ]} />
+      <Legend items={[[C.muted, "호스트 PC"], [C.accent, "원격 PC"]]} style={{ left: SAFE_X + 80, top: chartY + 214 }} />
       <div style={{ position: "absolute", left: SAFE_X + 1260, top: chartY - 50, display: "flex", flexDirection: "column", gap: 26 }}>
-        <Enter delay={10}><Stat value="약 0.1초" label="화면 간 지연 (웹캠 원격 45초 실측)" color={C.accent} /></Enter>
-        <Enter delay={18}><Stat value="1.0 KB/s" label="아바타 동기화 송신량" /></Enter>
+        <Enter delay={10}><Stat value="약 0.1초" label="두 화면 사이 지연 (45초 측정)" color={C.accent} /></Enter>
+        <Enter delay={18}><Stat value="약 1 KB/s" label="아바타 움직임 전송량 (측정 0.6~1.1)" /></Enter>
       </div>
     </>
   );
@@ -334,8 +332,8 @@ const Loss = ({ values, metrics, start, startTen }) => {
       <ProofBadge seconds={t} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <CapturePanel run="net_loss0_client" values={values} start={start} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="손실 0%" active />
       <CapturePanel run="net_loss10_client" values={values} start={startTen} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} label="입력 손실 10%" tone={C.warn} />
-      <Band x={SAFE_X} y={TOP + panelH + 36} w={W - SAFE_X * 2} title="호스트 입력 패킷 10%를 버려도 원격 화면은 같은 움직임">
-        {ratio ? `원격 머리 각속도 p95 ${zero} → ${ten}°/s (${ratio}배, 기준 1.5배 이하)` : null}
+      <Band x={SAFE_X} y={TOP + panelH + 36} w={W - SAFE_X * 2} title="입력 10%를 잃어도 원격 화면은 그대로">
+        {ratio ? `빠른 고개 움직임(상위 5% 속도) ${zero} → ${ten}°/s, 차이 ${ratio}배` : null}
       </Band>
     </>
   );
@@ -348,79 +346,68 @@ const Camera = ({ values, start }) => (
     <ProofBadge seconds={start + useSeconds()} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
     <CapturePanel run="net_camera_client" values={values} start={start} x={SAFE_X} y={TOP} w={1280} h={720} label="원격 PC 화면" active />
     <div style={{ position: "absolute", left: SAFE_X + 1328, top: TOP, width: W - SAFE_X * 2 - 1328 }}>
-      <Enter><div style={{ fontSize: TYPE.label, fontWeight: 700, lineHeight: 1.35 }}>카메라 1·2·3<br />요청 → 호스트 결정<br />→ 모든 화면 동일</div></Enter>
-      <Enter delay={10}><div style={{ fontSize: TYPE.small, color: C.sub, marginTop: 24, lineHeight: 1.6 }}>6초마다 다음 카메라를 요청하는 자동 시연</div></Enter>
+      <Enter><div style={{ fontSize: TYPE.label, fontWeight: 700, lineHeight: 1.35 }}>카메라를 바꾸면<br />원격 화면도<br />같이 바뀝니다</div></Enter>
+      <Enter delay={10}><div style={{ fontSize: TYPE.small, color: C.sub, marginTop: 24, lineHeight: 1.6 }}>호스트가 고른 카메라를 모든 PC가 따라감 · 6초마다 자동 전환</div></Enter>
     </div>
   </>
 );
 
 // ---- 04 방송: 소품 ----
-const SHEET = { columns: 6 };
-// 캡처 시트(가로 6장, 위 호스트·아래 원격)에서 한 칸만 잘라 보여 준다. 라벨은 그림 위에 다시 그린다.
-const SheetCell = ({ row, index, x, y, w, h, label, active }) => (
-  <Panel x={x} y={y} w={w} h={h} active={active}>
-    <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
-      <Img src={evidence("throw_host_client.jpg")} style={{ position: "absolute", width: w * SHEET.columns, height: h * 2, left: -index * w, top: -row * h }} />
-    </div>
-    <div style={{ position: "absolute", left: 20, top: 20 }}><Pill active={active}>{label}</Pill></div>
-  </Panel>
-);
-
-const Props = () => {
-  const s = useSeconds();
-  const index = Math.min(SHEET.columns - 1, Math.floor(s / 0.6));
+// 네트워크 확인 빌드의 자동 상호작용(-auto-interaction 3)으로 3초마다 던지기·쓰다듬기를 번갈아 실행한 캡처.
+const Props = ({ values, start, startHost }) => {
   const panelH = Math.round(HALF_W * 9 / 16);
   return (
     <>
       <ChapterTag number="04" name="방송 · 소품 던지기 반응" />
-      <ProofBadge mode="실제 화면 캡처" note="6장 순서대로" speed={`${index + 1}/6`} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
-      <SheetCell row={0} index={index} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="호스트 PC" />
-      <SheetCell row={1} index={index} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} label="원격 PC" active />
-      <Band x={SAFE_X} y={TOP + panelH + 40} w={W - SAFE_X * 2} title="T키로 던지면 맞는 순간 반응 표정 · 원격 화면에서도 같은 순서로 재생">
-        호스트가 순번·종류를 정해 Fusion으로 전달 · 캡처 6장을 순서대로 보여 줌
+      <ProofBadge seconds={start + useSeconds()} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
+      <CapturePanel run="net_props_host" values={values} start={startHost} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="호스트 PC" />
+      <CapturePanel run="net_props_client" values={values} start={start} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} label="원격 PC" active />
+      <Band x={SAFE_X} y={TOP + panelH + 40} w={W - SAFE_X * 2} title="던진 소품과 쓰다듬기에 아바타가 반응">
+        호스트에서 실행한 반응을 원격 PC도 같은 순서로 재생 · 3초마다 자동 실행
       </Band>
     </>
   );
 };
 
 // ---- 04 방송: 투명 배경 합성 ----
+const OBS_VIDEO = staticFile("session/obs/obs_broadcast.mp4");
+const OBS_START_SECONDS = 2;   // OBS 녹화 시작 직후 장면 전환 구간을 건너뛴다
 const Alpha = () => {
-  const panelH = Math.round(HALF_W * 9 / 16);
+  const videoW = 1360;
+  const videoH = Math.round(videoW * 9 / 16);
+  const railX = SAFE_X + videoW + 48;
   return (
     <>
       <ChapterTag number="04" name="방송 · 투명 배경으로 OBS 합성" />
-      <ProofBadge mode="실제 화면 캡처" speed="정지 화면" style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
-      <Panel src={evidence("alpha_composite.png")} label="Spout 수신 → 분홍 배경 위 합성" x={SAFE_X} y={TOP} w={HALF_W} h={panelH} active />
-      <Panel x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH}>
-        {/* OBS 창 전체를 잘림 없이 보여 준다(소스 목록에 Spout2 Capture가 보이는 것이 증거). */}
-        <Img src={evidence("obs_spout2_received.jpg")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", background: C.bg }} />
-        <div style={{ position: "absolute", left: 20, top: 20 }}><Pill>OBS 창 · Spout2 Capture 소스</Pill></div>
+      <ProofBadge mode="OBS 녹화 1920x1080" speed="1.0배속" style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
+      <Panel x={SAFE_X} y={TOP} w={videoW} h={videoH} active>
+        <OffthreadVideo src={OBS_VIDEO} startFrom={OBS_START_SECONDS * FPS} muted style={{ width: "100%", height: "100%" }} />
       </Panel>
-      <Band x={SAFE_X} y={TOP + panelH + 36} w={W - SAFE_X * 2} title="배경 알파 0으로 보내 아바타만 방송 화면 위에 얹힘">
-        Spout2 송신 640x360 · OBS 33 + Spout2 플러그인 1.15에서 수신 확인
+      <div style={{ position: "absolute", left: railX, top: TOP, width: W - SAFE_X - railX }}>
+        <Enter><div style={{ fontSize: TYPE.label, fontWeight: 700, lineHeight: 1.35 }}>배경 없이 아바타만 보내 방송 화면에 얹습니다</div></Enter>
+        <Enter delay={10}><div style={{ fontSize: TYPE.small, color: C.sub, marginTop: 24, lineHeight: 1.6 }}>Spout2로 보낸 투명 배경 화면을 OBS가 받아 방송 배경 위에 겹침</div></Enter>
+      </div>
+      <Band x={SAFE_X} y={TOP + videoH + 32} w={videoW} title="잡담 방송 화면 크기로 배치">
+        채팅은 화면 구성을 보여 주는 예시 문구
       </Band>
     </>
   );
 };
 
 // ---- 04 방송: Warudo ----
-const WARUDO = [["warudo_02_yaw_own_right.jpg", "본인 오른쪽으로 돌림"], ["warudo_04_yaw_own_left.jpg", "본인 왼쪽으로 돌림"],
-  ["warudo_06_pitch_up.jpg", "위를 봄"], ["warudo_09_roll_own_left.jpg", "왼쪽으로 기울임"]];
-const Warudo = () => {
-  const cellW = 600;
-  const cellH = Math.round(cellW * 223 / 385);
+// Warudo 창(1280x715)을 원래 크기로 초당 약 10장 캡처했다. 확대하지 않도록 같은 크기로 놓는다.
+const WARUDO_W = 1280;
+const WARUDO_H = 715;
+const Warudo = ({ values, start }) => {
+  const railX = SAFE_X + WARUDO_W + 48;
   return (
     <>
       <ChapterTag number="04" name="방송 · Warudo로 VMC 송신" />
-      <ProofBadge mode="Warudo 실제 화면" speed="정지 화면" style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
-      {WARUDO.map(([file, label], i) => (
-        <Enter key={file} delay={i * 6}>
-          <Panel src={evidence(file)} label={label} x={SAFE_X + (i % 2) * (cellW + GAP)} y={TOP + Math.floor(i / 2) * (cellH + GAP)} w={cellW} h={cellH} />
-        </Enter>
-      ))}
-      <div style={{ position: "absolute", left: SAFE_X + cellW * 2 + GAP + 64, top: TOP, width: W - SAFE_X * 2 - cellW * 2 - GAP - 64 }}>
-        <Enter><div style={{ fontSize: TYPE.label, fontWeight: 700, lineHeight: 1.35 }}>필터를 거친 표정·머리 값을 VMC(39539)로 보내면</div></Enter>
-        <Enter delay={10}><div style={{ fontSize: TYPE.small, color: C.sub, marginTop: 24, lineHeight: 1.6 }}>Warudo 아바타가 같은 방향으로 움직임<br />좌우·상하·기울기 3축 일치 확인</div></Enter>
+      <ProofBadge mode="Warudo 실제 화면" note="초당 약 10장 캡처" seconds={start + useSeconds()} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
+      <CapturePanel run="warudo" values={values} start={start} x={SAFE_X} y={TOP} w={WARUDO_W} h={WARUDO_H} label="Warudo 화면" active />
+      <div style={{ position: "absolute", left: railX, top: TOP, width: W - SAFE_X - railX }}>
+        <Enter><div style={{ fontSize: TYPE.label, fontWeight: 700, lineHeight: 1.35 }}>VMC로 Warudo에 보내도 같은 방향으로 움직입니다</div></Enter>
+        <Enter delay={10}><div style={{ fontSize: TYPE.small, color: C.sub, marginTop: 24, lineHeight: 1.6 }}>같은 녹화를 VMC로 보내 Warudo 아바타의 고개를 움직임</div></Enter>
       </div>
     </>
   );
@@ -432,7 +419,7 @@ const NODES = [
   ["처리", "검증 · One Euro 필터 · 끊김 판정"],
   ["아바타", "VRM 1.0 표정 52개 · 머리·눈"],
 ];
-const OUTPUTS = [["Photon Fusion", "원격 시청 · 70바이트 프레임"], ["Spout2", "OBS 투명 합성"], ["VMC", "Warudo 등 방송 앱"]];
+const OUTPUTS = [["Photon Fusion", "원격 시청 · 한 번에 70바이트"], ["Spout2", "OBS 투명 합성"], ["VMC", "Warudo 등 방송 앱"]];
 const Architecture = () => (
   <>
     <ChapterTag number="05" name="구조" />
@@ -463,7 +450,8 @@ const Node = ({ title, detail, active, compact }) => (
 // ---- 마무리 ----
 const End = ({ metrics }) => {
   const delay = metrics.avatar?.dropout?.delay_s;
-  const stats = [["-54%", "정지 떨림"], ["0.999", "원격 일치 상관"], [typeof delay === "number" ? `${delay}초` : "-", "끊김 복귀"], ["1.0 KB/s", "동기화 송신량"]];
+  const jitter = jitterSummary(metrics);
+  const stats = [[jitter ? `${jitter.percent}%` : "-", "떨림 감소"], ["0.999", "원격 화면 일치도"], [typeof delay === "number" ? `${delay}초` : "-", "끊김 뒤 복귀 시작"], ["약 1 KB/s", "움직임 전송량"]];
   return (
     <AbsoluteFill style={{ justifyContent: "center", alignItems: "center" }}>
       <Enter><div style={{ fontSize: 96, fontWeight: 800 }}>Project Virtual</div></Enter>

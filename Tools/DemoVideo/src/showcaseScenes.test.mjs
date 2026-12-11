@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { peakStart, planShowcase, replayRate, sameRecordingTime, showcaseTotal, SHOWCASE_SCENES } from "./showcaseScenes.mjs";
+import { jitterSummary, peakStart, planShowcase, PROPS_START, replayRate, sameRecordingTime, showcaseTotal, SHOWCASE_SCENES } from "./showcaseScenes.mjs";
 
 const rows = (yaws) => yaws.map((yaw, i) => ({ time: i, yaw, pitch: 0, roll: 0, receiving: 1 }));
 
@@ -27,7 +27,13 @@ test("sameRecordingTime은 시작 기록이 없으면 그대로 둔다", () => {
 
 test("planShowcase는 기록이 없어도 장면 틀을 만든다", () => {
   const plan = planShowcase({}, {});
-  assert.deepEqual(Object.keys(plan).sort(), ["camera", "iphone", "loss", "lossTen", "remote", "remoteHost"]);
+  assert.deepEqual(Object.keys(plan).sort(), ["camera", "iphone", "loss", "lossTen", "props", "propsHost", "remote", "remoteHost", "warudo"]);
+});
+
+test("jitterSummary는 필터 전후 떨림과 감소율을 낸다", () => {
+  assert.deepEqual(jitterSummary({ avatar: { filter_off: { still_median: 2.28 }, filter_on: { still_median: 1.01 } } }),
+    { before: 2.28, after: 1.01, percent: -56 });
+  assert.equal(jitterSummary({}), null);
 });
 
 test("필터 다시 보기 배속은 1보다 느리다", () => {
@@ -37,4 +43,11 @@ test("필터 다시 보기 배속은 1보다 느리다", () => {
 
 test("전체 길이는 장면 길이 합과 같다", () => {
   assert.equal(showcaseTotal(), Math.round(SHOWCASE_SCENES.reduce((sum, s) => sum + s.seconds, 0) * 30));
+});
+
+test("planShowcase는 소품 캡처의 호스트 시각을 원격 접속 지연만큼 늦춘다", () => {
+  const plan = planShowcase({}, { net_props_host: 1000, net_props_client: 7066 });
+  assert.equal(plan.props, PROPS_START);
+  assert.ok(Math.abs(plan.propsHost - (PROPS_START + 6.066)) < 1e-9);
+  assert.equal(planShowcase({}, {}).propsHost, PROPS_START);
 });
