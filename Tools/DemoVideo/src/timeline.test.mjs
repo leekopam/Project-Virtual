@@ -68,3 +68,12 @@ test("기록이 장면보다 짧으면 기록 끝에서 장면 길이만큼 앞�
   const longer = Array.from({ length: 13 }, (_, i) => row(i, 0, 0));
   assert.equal(pickWindow(longer, 4), 8);
 });
+
+test("다른 장면이 쓰는 구간과 겹치면 움직임이 커도 건너뜀", () => {
+  // 8~10초에 가장 큰 회전, 2~4초에 작은 회전
+  const rows = Array.from({ length: 15 }, (_, i) => row(i, i === 9 ? 60 : i === 3 ? 20 : 0));
+  assert.ok(pickWindow(rows, 3) >= 6.5);
+  const start = pickWindow(rows, 3, { avoid: [[6, 12]] });
+  assert.ok(start + 3 <= 6, `start=${start}`);
+  assert.ok(start <= 3 && start + 3 >= 3);
+});

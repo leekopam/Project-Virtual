@@ -58,11 +58,14 @@ export function rowAt(rows, t) {
  * 구간 자동 선택: 길이 seconds 동안 머리 움직임(각도 변화 합)이 가장 큰 시작 시각.
  * 끊김(receiving 0) 표본이 섞인 구간과 처음 skip초(시작 직후 접속 대기)는 고르지 않는다.
  */
-export function pickWindow(rows, seconds, { step = 0.5, skip = 1 } = {}) {
+export function pickWindow(rows, seconds, { step = 0.5, skip = 1, avoid = [] } = {}) {
   if (rows.length === 0) return 0;
   const end = rows[rows.length - 1].time;
   let best = { start: skip, motion: -1 };
+  // avoid: 다른 장면이 이미 보여 주는 [시작, 끝] 구간. 겹치면 같은 동작이 반복되어 보이므로 건너뛴다.
+  const overlaps = (start) => avoid.some(([from, to]) => start < to && start + seconds > from);
   for (let start = skip; start + seconds <= end; start += step) {
+    if (overlaps(start)) continue;
     const inside = rows.filter((r) => r.time >= start && r.time <= start + seconds);
     if (inside.some((r) => r.receiving === 0)) continue;
     let motion = 0;

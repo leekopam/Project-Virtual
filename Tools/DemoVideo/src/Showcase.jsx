@@ -237,11 +237,11 @@ const Dropout = ({ values, metrics }) => {
         label={isReceiving ? "입력 수신 중" : "입력 끊김"} tone={isReceiving ? undefined : C.warn} active={isReceiving} />
       <div style={{ position: "absolute", left: railX, top: TOP, width: W - SAFE_X - railX, display: "flex", flexDirection: "column", gap: 40 }}>
         <Enter><Stat value={typeof dropout.delay_s === "number" ? `${dropout.delay_s}초` : "-"} label="끊긴 뒤 복귀 시작" color={C.accent} /></Enter>
-        <Enter delay={8}><div style={{ fontSize: TYPE.small, color: C.sub }}>입 벌림 값</div></Enter>
+        <Enter delay={8}><div style={{ fontSize: TYPE.small, color: C.sub }}>고개 좌우 각도</div></Enter>
       </div>
       <LineChart x={railX + 70} y={TOP + 250} w={W - SAFE_X - railX - 70} h={300} from={DROPOUT_START} to={DROPOUT_START + 7} until={t}
-        min={0} max={100} unit="" ticks={[0, 50, 100]} cursor={lastPacket}
-        series={[{ rows: values.avatar_dropout ?? [], key: "jaw", color: C.accent, width: 5 }]} />
+        min={-60} max={60} unit="°" ticks={[-50, 0, 50]} cursor={lastPacket}
+        series={[{ rows: values.avatar_dropout ?? [], key: "yaw", color: C.accent, width: 5 }]} />
       <div style={{ position: "absolute", left: railX + 70, top: TOP + 580, fontSize: TYPE.small, color: C.sub }}>점선 = 입력 끊김</div>
       <Timeline x={SAFE_X} y={TOP + panelH + 50} w={panelW} from={DROPOUT_START} to={DROPOUT_START + 7} now={t} lastPacket={lastPacket} recovery={recovery} />
     </>
@@ -347,9 +347,9 @@ const Camera = ({ values, start }) => (
 // ---- 04 방송: 소품 ----
 // 네트워크 확인 빌드의 자동 상호작용(-auto-interaction 3)으로 3초마다 던지기·쓰다듬기를 번갈아 실행한 캡처.
 // 원격 화면 기준 사건 시각(초). 공은 약 0.5초만 보여 1배속 뒤 던지기 순간을 느리게 다시 보여 준다.
-const PROP_EVENTS = [[12.8, "소품 던짐"], [15.8, "쓰다듬기"], [18.8, "소품 던짐"]];
+const PROP_EVENTS = [[10.2, "소품 던짐"], [13.2, "쓰다듬기"], [16.2, "소품 던짐"]];
 const PROPS_PLAY = 5;
-const PROPS_REPLAY = { start: 12.5, span: 1.1 };
+const PROPS_REPLAY = { start: 9.9, span: 1.1 };
 const EVENT_SHOW = 1.2;
 const Props = ({ values, start, startHost, seconds }) => {
   const panelH = PAIR_H;
@@ -376,7 +376,7 @@ const Props = ({ values, start, startHost, seconds }) => {
 
 // ---- 04 방송: 투명 배경 합성 ----
 const OBS_VIDEO = staticFile("session/obs/obs_broadcast.mp4");
-const OBS_START_SECONDS = 2;   // OBS 녹화 시작 직후 장면 전환 구간을 건너뛴다
+const OBS_START_SECONDS = 15.5;   // OBS 녹화에서 고개를 좌우로 돌리는 구간(녹화 약 29~37초)
 // 왼쪽: 투명 모드 출력(알파 0 부분을 체크무늬로 표시한 캡처), 오른쪽: 같은 출력을 받은 OBS 녹화.
 const ALPHA_CHECKER = evidence("alpha_checker.png");
 const Alpha = () => {

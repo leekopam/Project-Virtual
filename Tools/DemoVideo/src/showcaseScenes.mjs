@@ -22,8 +22,9 @@ export const SHOWCASE_RUNS = ["hook_live", "avatar_filter_on", "avatar_filter_of
   "net_props_host", "net_props_client"];
 
 // 필터 장면: 1배속 구간 뒤 같은 구간을 느리게 다시 보여 준다(화면에 배속 표기).
-export const FILTER_PLAY = { start: 9.5, seconds: 5 };
-export const FILTER_REPLAY = { start: 10.75, span: 1.5 };   // 1.5초 구간을 남은 시간 동안 재생
+// 녹화(live-20261211-161028.txt): 13초 왼쪽 -40°, 14초 오른쪽 +23°, 16초 아래 -48°로 빠르게 돌리는 구간
+export const FILTER_PLAY = { start: 11.5, seconds: 5 };
+export const FILTER_REPLAY = { start: 13.1, span: 1.5 };    // 13.86초 가장 빠른 회전 앞뒤 1.5초를 남은 시간 동안 재생
 // 원격 장면: 1배속 뒤, 가장 빠르게 고개를 돌린 순간 앞뒤를 느리게 다시 보여 두 화면의 지연을 드러낸다.
 export const REMOTE_PLAY = { seconds: 6, lead: 4 };
 export const REMOTE_REPLAY_SPAN = 1.4;
@@ -32,10 +33,10 @@ const LAG_SEARCH = { max: 0.4, step: 1 / 60 };              // 지연 탐색 범
 export const HOOK_START = 34.5;                             // 37.6초 왼쪽 -59°, 38.8초 오른쪽 +49° 회전 포함
 // iPhone 화면 녹화가 PC 캡처보다 먼저 시작한 시간(초). 두 녹화의 입 벌림 신호를 상관 비교해 측정(상관 0.72).
 export const HOOK_PHONE_OFFSET = 17.8167;
-export const CAMERA_START = 15.3;                           // 17.3초에 카메라 전환(1080p 재캡처 프레임 차이로 확인)
-export const DROPOUT_START = 37.0;                          // 마지막 패킷 약 40초, 복귀 시작 약 41초
-export const PROPS_START = 11.8;                            // 원격 화면 기준 12.8초 던지기, 15.8초 쓰다듬기, 18.8초 던지기
-export const WARUDO_START = 5.0;                            // Warudo 창 녹화(warudo_video/warudo.mp4)에서 고개를 크게 돌리는 구간
+export const CAMERA_START = 17.0;                           // 19.0초에 카메라 전환(원격 화면 프레임 차이로 확인)
+export const DROPOUT_START = 81.0;                          // 82초 왼쪽 -51°, 83.6초 오른쪽 +44°로 멈춘 채 83.9초 입력 끊김(끊김 조건만 녹화를 여기서 끝냄)
+export const PROPS_START = 9.2;                             // 원격 화면 기준 10.2초 던지기, 13.2초 쓰다듬기, 16.2초 던지기(공은 10.0초부터 보임)
+export const WARUDO_START = 6.0;                            // Warudo 창 녹화(warudo_video/warudo.mp4)에서 고개를 크게 돌리는 구간(녹화 약 12~19초)
 
 export const showcaseFrames = (scene) => Math.round(scene.seconds * FPS);
 export const showcaseTotal = () => SHOWCASE_SCENES.reduce((sum, scene) => sum + showcaseFrames(scene), 0);
@@ -104,7 +105,10 @@ export function planShowcase(values, starts) {
   const remoteReplay = turn - REMOTE_REPLAY_SPAN / 2;
   const loss = peakStart(values.net_loss0_client ?? [], scene("loss"), 4);
   return {
-    iphone: pickWindow(values.avatar_filter_on ?? [], scene("iphone")),
+    // 도입(같은 녹화의 실시간 캡처)·필터 장면과 같은 동작을 다시 보여 주지 않는다.
+    iphone: pickWindow(values.avatar_filter_on ?? [], scene("iphone"), {
+      avoid: [[HOOK_START, HOOK_START + scene("hook")], [FILTER_PLAY.start, FILTER_PLAY.start + FILTER_PLAY.seconds]],
+    }),
     remote,
     remoteHost,
     remoteReplay,

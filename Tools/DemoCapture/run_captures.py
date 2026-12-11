@@ -25,12 +25,16 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 SESSION = REPO / "Tools" / "DemoVideo" / "public" / "session"
-RECORDING = "motion_check.txt"   # 실기기 녹화(프로젝트 Recordings 폴더, Git 제외)
-RECORDING_SECONDS = 40.0
-SEGMENT_SECONDS = 4.0            # 녹화가 이어 붙인 동작 구간 길이
-BOUNDARY_GUARD = (0.15, 0.8)     # 구간 경계 앞뒤 제외(초): 이어 붙인 점프를 필터가 따라가는 시간
-STILL_WINDOW = (2.3, 3.95)       # 첫 구간에서 정면에 멈춘 뒤의 시간대(떨림 비교)
-PROCESS_TIMEOUT = 120            # 실행본 하나의 최대 대기(초)
+# 실기기 연속 녹화(프로젝트 Recordings 폴더, Git 제외). 4초 구간을 이어 붙인 motion_check.txt는
+# 구간 경계마다 고개가 12ms 만에 최대 52도 튀어 시연에 쓰지 않는다.
+RECORDING = "live-20261211-161028.txt"
+START_GUARD = 0.8                # 첫 패킷 직후 필터가 따라붙는 시간(움직임 지표에서 제외)
+STILL_WINDOW = (22.0, 28.5)      # 정면을 보고 가만히 있는 시간대(떨림 비교)
+# 끊김 조건은 녹화를 이 시각에서 끝내 재생한다(앞부분은 원본 그대로). 녹화 끝(84.9초)은 이미 정면·입 닫힘이라
+# 복귀가 드러나지 않으므로, 고개를 오른쪽 약 44도로 멈춘 83.6~84.0초 사이에서 입력을 끊는다.
+DROPOUT_CUT_SECONDS = 83.95
+DROPOUT_RECORDING = RECORDING.replace(".txt", "-dropout.txt")
+PROCESS_TIMEOUT = 180            # 실행본 하나의 최대 대기(초): 85초 녹화 + 실행·종료 여유
 CLIENT_DELAY_SECONDS = 8         # 호스트 세션이 열린 뒤 클라이언트 접속
 CAMERA_CYCLE_SECONDS = 6
 CLIENT_SECONDS = 44           # 클라이언트 접속에 약 15초가 걸려 실제 아바타 화면은 약 29초
@@ -39,10 +43,10 @@ CLIENT_BACKGROUND = "solidcolor"  # 원격 PC만 단색 배경: 두 화면이 �
 
 # (이름, 추가 인자, 캡처 초): 같은 녹화를 조건만 바꿔 재생한다.
 AVATAR_RUNS = [
-    ("filter_on", ["-capture-filter", "1", "-capture-loss", "0", "-capture-loop", "0"], 40),
-    ("filter_off", ["-capture-filter", "0", "-capture-loss", "0", "-capture-loop", "0"], 40),
-    ("loss10", ["-capture-filter", "1", "-capture-loss", "10", "-capture-loop", "0"], 40),
-    ("dropout", ["-capture-filter", "1", "-capture-loss", "0", "-capture-loop", "0"], 46),
+    ("filter_on", ["-capture-filter", "1", "-capture-loss", "0", "-capture-loop", "0"], 85),
+    ("filter_off", ["-capture-filter", "0", "-capture-loss", "0", "-capture-loop", "0"], 85),
+    ("loss10", ["-capture-filter", "1", "-capture-loss", "10", "-capture-loop", "0"], 85),
+    ("dropout", ["-capture-filter", "1", "-capture-loss", "0", "-capture-loop", "0"], 90),
 ]
 # (이름, 입력 손실 %, 카메라 순환 여부): 손실 비교는 카메라를 고정해야 같은 화면끼리 비교된다.
 NETWORK_RUNS = [("loss0", 0, False), ("loss10", 10, False), ("camera", 0, True)]
@@ -50,10 +54,12 @@ NETWORK_RUNS = [("loss0", 0, False), ("loss10", 10, False), ("camera", 0, True)]
 
 def run_avatar(demo_dir: Path):
     exe = demo_dir / "DemoCapture.exe"
+    write_dropout_recording(demo_dir / "Recordings" / DROPOUT_RECORDING)
     for name, extra, seconds in AVATAR_RUNS:
         out = fresh(SESSION / f"avatar_{name}")
+        recording = DROPOUT_RECORDING if name == "dropout" else RECORDING
         args = [str(exe), "-batchmode", "-capture-out", str(out), "-capture-seconds", str(seconds),
-                "-capture-recording", RECORDING, *extra, "-logFile", str(out / "player.log")]
+                "-capture-recording", recording, *extra, "-logFile", str(out / "player.log")]
         code = subprocess.run(args, timeout=PROCESS_TIMEOUT).returncode
         check(code == 0, f"avatar_{name} 실행 실패(종료 코드 {code})")
         print(f"avatar_{name}: {read_summary(out)['frames']}프레임")
@@ -118,11 +124,8 @@ def head_speeds(rows, keep, is_sample=lambda r: r["receiving"] == "1"):
     return speeds
 
 
-def near_boundary(t: float) -> bool:
-    if t < BOUNDARY_GUARD[1]:
-        return True
-    boundaries = (k * SEGMENT_SECONDS for k in range(1, int(RECORDING_SECONDS / SEGMENT_SECONDS) + 1))
-    return any(b - BOUNDARY_GUARD[0] <= t <= b + BOUNDARY_GUARD[1] for b in boundaries)
+def is_warming_up(t: float) -> bool:
+    return t < START_GUARD
 
 
 def percentile(values, q):
@@ -134,7 +137,7 @@ def motion_metrics(folder: Path) -> dict:
     """표본이 없으면 해당 값은 None(자막에서 수치 생략)."""
     rows = read_values(folder)
     still = head_speeds(rows, lambda t: STILL_WINDOW[0] <= t <= STILL_WINDOW[1])
-    moving = head_speeds(rows, lambda t: not near_boundary(t))
+    moving = head_speeds(rows, lambda t: not is_warming_up(t))
     return {"still_median": round(statistics.median(still), 2) if still else None,
             "moving_p95": round(percentile(moving, 0.95), 1) if moving else None,
             "moving_max": round(max(moving), 1) if moving else None}
@@ -172,9 +175,17 @@ def network_metrics(folder: Path) -> dict:
             "received_kbps": float(lines[-1][2]), "max_head_step": float(lines[-1][3])}
 
 
+def dropout_lines() -> list:
+    lines = (REPO / "Recordings" / RECORDING).read_text(encoding="utf-8").rstrip().splitlines()
+    return [line for line in lines if int(line.split("\t", 1)[0]) <= DROPOUT_CUT_SECONDS * 1000]
+
+
+def write_dropout_recording(path: Path):
+    path.write_text("\n".join(dropout_lines()) + "\n", encoding="utf-8")
+
+
 def last_packet_seconds() -> float:
-    last_line = (REPO / "Recordings" / RECORDING).read_text(encoding="utf-8").rstrip().splitlines()[-1]
-    return int(last_line.split("\t", 1)[0]) / 1000
+    return int(dropout_lines()[-1].split("\t", 1)[0]) / 1000
 
 
 def add_start(metrics: dict, folder: Path):
