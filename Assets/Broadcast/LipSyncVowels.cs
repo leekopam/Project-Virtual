@@ -42,12 +42,13 @@ public static class LipSyncVowels
     public const float NoiseFloorVolume = 0.05f; // 이하 음량은 주변 소음으로 보고 립싱크를 쓰지 않는다
     public const float FullVoiceVolume = 0.3f;   // 이상이면 정해진 비율을 모두 쓴다
 
-    // iPhone 입력이 끊기면 립싱크만 쓰고, 받는 중이면 인스펙터에서 정한 비율만큼 섞는다.
+    // 얼굴 입력이 끊기면 립싱크만 쓰고, 받는 중이면 인스펙터에서 정한 비율만큼 섞는다.
+    // faceTrackingWeight(0~1)는 끊김·재획득 때 서서히 바뀌므로 립싱크 비율도 순간 전환 없이 따라간다.
     // 말하지 않을 때는 0으로 내려 핫키 표정·iPhone 입 모양을 덮어쓰지 않는다.
-    public static float LayerBlend(bool isReceivingIphone, float mixWhileReceiving, float volume)
+    public static float LayerBlend(float faceTrackingWeight, float mixWhileReceiving, float volume)
     {
         float voice = Mathf.InverseLerp(NoiseFloorVolume, FullVoiceVolume, volume);
-        return (isReceivingIphone ? Mathf.Clamp01(mixWhileReceiving) : 1f) * voice;
+        return Mathf.Lerp(1f, Mathf.Clamp01(mixWhileReceiving), Mathf.Clamp01(faceTrackingWeight)) * voice;
     }
 
     private static List<string> CollectMouthNames()

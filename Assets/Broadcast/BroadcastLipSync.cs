@@ -41,7 +41,7 @@ public sealed class BroadcastLipSync : MonoBehaviour
         LastVolume = info.volume;
         LastPhoneme = info.phoneme ?? "";
         LipSyncVowels.ToWeights(info.phonemeRatios, info.volume, weights);
-        float blend = LipSyncVowels.LayerBlend(animator.IsReceivingInput, mixWhileReceiving, info.volume);
+        float blend = LipSyncVowels.LayerBlend(animator.FaceTrackingWeight, mixWhileReceiving, info.volume);
         animator.ExpressionLayers.Set(LayerName, weights, blend);
     }
 }

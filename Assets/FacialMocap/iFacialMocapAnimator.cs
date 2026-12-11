@@ -74,6 +74,11 @@ public class iFacialMocapAnimator : MonoBehaviour
     private readonly FacialMocapCalibrationStatus calibration = new FacialMocapCalibrationStatus();
     private readonly FacialMocapIdleMotion idleMotion = new FacialMocapIdleMotion(Environment.TickCount);
     private readonly Dictionary<string, float> weightTargets = new Dictionary<string, float>();
+    // 끊김·재획득 때 기본 자세와 추적 값을 섞는 비율. 표정은 머리보다 2배 빨리(약 0.5초) 따라간다.
+    private const float HeadFollowRate = 3f;
+    private const float FaceFollowRate = 6f;
+    private readonly FacialMocapTrackingWeight headWeight = new FacialMocapTrackingWeight(HeadFollowRate);
+    private readonly FacialMocapTrackingWeight faceWeight = new FacialMocapTrackingWeight(FaceFollowRate);
 
     private IFacialMocapPacketSource source;
     private FacialMocapRigApplier rigApplier;
@@ -83,8 +88,8 @@ public class iFacialMocapAnimator : MonoBehaviour
     // 핫키 표정·립싱크·소품 반응을 추적 표정 위에 섞는 층(필터 전에 적용)
     public FacialMocapExpressionLayers ExpressionLayers { get; } = new FacialMocapExpressionLayers();
 
-    // iPhone 등 입력이 지금 들어오는 중인지(끊김 판정 전까지 true)
-    public bool IsReceivingInput => source != null && source.IsReceivingPackets;
+    // 표정에 추적 값이 반영되는 비율(0~1). 끊기면 서서히 0, 다시 잡히면 서서히 1로 바뀐다.
+    public float FaceTrackingWeight => faceWeight.Value;
     #endregion
 
     #region 유니티 라이프사이클
@@ -118,10 +123,12 @@ public class iFacialMocapAnimator : MonoBehaviour
 
         if (source == null) return;
 
-        // 끊김 판정(공급원의 signalTimeout) 전까지는 마지막 자세를 유지하고, 이후 기본 자세로 돌아간다.
-        FacialMocapRigAngles angleTargets = source.IsReceivingPackets
-            ? BuildTrackingTargets()
-            : BuildNeutralTargets(Time.time);
+        // 끊김 판정(공급원의 signalTimeout) 전까지는 마지막 자세를 유지하고, 이후 기본 자세로 서서히 돌아간다.
+        // 다시 잡히면 같은 비율로 서서히 추적 값에 섞여 들어간다.
+        bool isReceiving = source.IsReceivingPackets;
+        headWeight.Advance(isReceiving, Time.deltaTime);
+        faceWeight.Advance(isReceiving, Time.deltaTime);
+        FacialMocapRigAngles angleTargets = BuildBlendedTargets(Time.time);
         ExpressionLayers.ApplyTo(weightTargets, expressionNaming);
         rigApplier.Apply(weightTargets, angleTargets, Time.deltaTime, smoothing);
     }
@@ -151,34 +158,33 @@ public class iFacialMocapAnimator : MonoBehaviour
         poseTracker.ProcessPacket(data, swapLeftRightEye, expressionNaming);
     }
 
-    private FacialMocapRigAngles BuildTrackingTargets()
+    // 마지막으로 받은 추적 값과 기본 자세(자동 깜빡임·호흡 포함)를 머리·표정 비율로 섞은 목표값
+    private FacialMocapRigAngles BuildBlendedTargets(float timeSeconds)
     {
+        float face = faceWeight.Value;
+        float head = headWeight.Value;
+        float blinkWeight = enableIdleMotion ? idleMotion.AdvanceBlinkWeight(timeSeconds) : 0f;
+        string leftBlink = FacialMocapExpressionRemapper.Remap("eyeBlink_L", false, expressionNaming);
+        string rightBlink = FacialMocapExpressionRemapper.Remap("eyeBlink_R", false, expressionNaming);
+
         weightTargets.Clear();
         foreach (KeyValuePair<string, float> weight in poseTracker.BlendShapes)
-            weightTargets[weight.Key] = weight.Value;
-
-        return new FacialMocapRigAngles(
-            CalibratedHeadEuler(),
-            ClampedEyeEuler(poseTracker.LeftEyeEuler),
-            ClampedEyeEuler(poseTracker.RightEyeEuler));
-    }
-
-    private FacialMocapRigAngles BuildNeutralTargets(float timeSeconds)
-    {
-        weightTargets.Clear();
-        foreach (string name in poseTracker.BlendShapes.Keys)
-            weightTargets[name] = 0f;
-
-        Vector3 headEuler = additionalOffset;
-        if (enableIdleMotion)
         {
-            float blinkWeight = idleMotion.AdvanceBlinkWeight(timeSeconds);
-            weightTargets[FacialMocapExpressionRemapper.Remap("eyeBlink_L", false, expressionNaming)] = blinkWeight;
-            weightTargets[FacialMocapExpressionRemapper.Remap("eyeBlink_R", false, expressionNaming)] = blinkWeight;
-            headEuler.x += FacialMocapIdleMotion.BreathPitch(timeSeconds);
+            bool isBlink = weight.Key == leftBlink || weight.Key == rightBlink;
+            weightTargets[weight.Key] = Mathf.Lerp(isBlink ? blinkWeight : 0f, weight.Value, face);
         }
 
-        return new FacialMocapRigAngles(headEuler, Vector3.zero, Vector3.zero);
+        // 아직 받은 표정이 없어도 대기 깜빡임은 보이게 한다.
+        if (!weightTargets.ContainsKey(leftBlink)) weightTargets[leftBlink] = blinkWeight * (1f - face);
+        if (!weightTargets.ContainsKey(rightBlink)) weightTargets[rightBlink] = blinkWeight * (1f - face);
+
+        Vector3 idleHead = additionalOffset;
+        if (enableIdleMotion) idleHead.x += FacialMocapIdleMotion.BreathPitch(timeSeconds);
+
+        return new FacialMocapRigAngles(
+            Vector3.Lerp(idleHead, CalibratedHeadEuler(), head),
+            Vector3.Lerp(Vector3.zero, ClampedEyeEuler(poseTracker.LeftEyeEuler), head),
+            Vector3.Lerp(Vector3.zero, ClampedEyeEuler(poseTracker.RightEyeEuler), head));
     }
 
     // 캘리브레이션 기준을 빼고 축 방향·감도·수동 오프셋을 적용한 머리 각도

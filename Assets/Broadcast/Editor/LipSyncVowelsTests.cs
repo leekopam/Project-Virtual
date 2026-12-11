@@ -57,20 +57,29 @@ public class LipSyncVowelsTests
     public void LayerBlend_UsesLipSyncFullyOnlyWhenIphoneStops()
     {
         const float voice = LipSyncVowels.FullVoiceVolume;
-        Assert.That(LipSyncVowels.LayerBlend(false, 0f, voice), Is.EqualTo(1f));
-        Assert.That(LipSyncVowels.LayerBlend(true, 0f, voice), Is.Zero);
-        Assert.That(LipSyncVowels.LayerBlend(true, 0.3f, voice), Is.EqualTo(0.3f));
-        Assert.That(LipSyncVowels.LayerBlend(true, 5f, voice), Is.EqualTo(1f));
+        Assert.That(LipSyncVowels.LayerBlend(0f, 0f, voice), Is.EqualTo(1f));
+        Assert.That(LipSyncVowels.LayerBlend(1f, 0f, voice), Is.Zero);
+        Assert.That(LipSyncVowels.LayerBlend(1f, 0.3f, voice), Is.EqualTo(0.3f));
+        Assert.That(LipSyncVowels.LayerBlend(1f, 5f, voice), Is.EqualTo(1f));
+    }
+
+    [Test]
+    public void LayerBlend_FollowsFaceWeightGraduallyDuringLossAndRecovery()
+    {
+        // 끊김·재획득 중간에는 립싱크 비율도 중간값이라 입 모양이 한 번에 바뀌지 않는다.
+        const float voice = LipSyncVowels.FullVoiceVolume;
+        Assert.That(LipSyncVowels.LayerBlend(0.5f, 0f, voice), Is.EqualTo(0.5f).Within(1e-4f));
+        Assert.That(LipSyncVowels.LayerBlend(0.5f, 0.3f, voice), Is.EqualTo(0.65f).Within(1e-4f));
     }
 
     [Test]
     public void LayerBlend_SilenceLeavesHotkeyAndIphoneMouthAlone()
     {
         // 무음·소음 수준이면 층을 끄고, 그 사이는 음량에 따라 서서히 켠다.
-        Assert.That(LipSyncVowels.LayerBlend(false, 0f, 0f), Is.Zero);
-        Assert.That(LipSyncVowels.LayerBlend(false, 0f, LipSyncVowels.NoiseFloorVolume), Is.Zero);
+        Assert.That(LipSyncVowels.LayerBlend(0f, 0f, 0f), Is.Zero);
+        Assert.That(LipSyncVowels.LayerBlend(0f, 0f, LipSyncVowels.NoiseFloorVolume), Is.Zero);
         float half = (LipSyncVowels.NoiseFloorVolume + LipSyncVowels.FullVoiceVolume) * 0.5f;
-        Assert.That(LipSyncVowels.LayerBlend(false, 0f, half), Is.EqualTo(0.5f).Within(1e-4f));
+        Assert.That(LipSyncVowels.LayerBlend(0f, 0f, half), Is.EqualTo(0.5f).Within(1e-4f));
     }
 
     [Test]
