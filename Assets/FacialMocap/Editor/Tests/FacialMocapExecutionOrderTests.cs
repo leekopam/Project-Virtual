@@ -19,6 +19,12 @@ public class FacialMocapExecutionOrderTests
         Assert.Greater(OrderOf(reader), OrderOf(typeof(iFacialMocapAnimator)));
     }
 
+    [Test]
+    public void HeadStepMeterIgnoresInteractionKnock()
+    {
+        Assert.Less(OrderOf(typeof(FacialMocapHeadStepMeter)), OrderOf(typeof(AvatarInteractionPlayer)));
+    }
+
     private static int OrderOf(Type type)
     {
         var attribute = (DefaultExecutionOrder)Attribute.GetCustomAttribute(type, typeof(DefaultExecutionOrder));

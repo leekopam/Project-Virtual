@@ -54,6 +54,14 @@ public static class AvatarInteractions
     public const float ReactionRampInSeconds = 0.08f;
     public const float ReactionRampOutSeconds = 0.2f;
 
+    // 맞은 머리가 밀렸다 돌아오는 움직임(VTube Studio 던지기 도구의 넉백·복귀, Warudo 피격 반응을 참고).
+    // 0.07초에 가장 크게 밀리고 약 0.4초 안에 원래 자세로 돌아온다. 소품마다 더하고, 겹쳐도 상한을 넘지 않는다.
+    public const float KnockPeakSeconds = 0.07f;
+    public const float KnockPitchDegrees = 9f;  // 이마를 맞아 고개가 뒤로 젖혀지는 각도
+    public const float KnockRollDegrees = 7f;   // 맞은 반대쪽으로 갸웃하는 각도
+    public const float KnockYawDegrees = 6f;    // 맞은 반대쪽으로 고개가 돌아가는 각도
+    public const float KnockMaxScale = 1.6f;    // 연달아 맞아도 한 번의 1.6배까지만 밀린다
+
     // 던지기: 0.15초 간격으로 4개를 던지고, 마지막 소품이 맞은 뒤 0.8초까지 놀란 표정을 이어 간다.
     private const int ThrowCount = 4;
     private const float ThrowInterval = 0.15f;
@@ -96,6 +104,57 @@ public static class AvatarInteractions
     public static float PropProgress(AvatarInteractionSpec spec, int index, float elapsedSeconds)
     {
         return Mathf.Clamp01((elapsedSeconds - index * spec.PropInterval) / spec.PropSeconds);
+    }
+
+    // index번째 소품이 날아오는 쪽: 오른쪽 1, 왼쪽 -1. 시드에 따라 번갈아 바뀐다.
+    public static float ThrowSide(int seed, int index)
+    {
+        return ((seed + index) & 1) == 0 ? 1f : -1f;
+    }
+
+    // 맞은 뒤 지난 시간 → 밀림 정도(0~1). 맞기 전 0, KnockPeakSeconds에 1, 이후 지수적으로 줄어든다.
+    public static float KnockCurve(float secondsSinceHit)
+    {
+        if (secondsSinceHit <= 0f) return 0f;
+
+        float x = secondsSinceHit / KnockPeakSeconds;
+        return x * Mathf.Exp(1f - x);
+    }
+
+    // 머리 밀림 각도(도): x = 뒤로 젖힘(아바타 오른쪽 축 기준, 음수가 위를 봄), y = 좌우 돌림, z = 갸웃.
+    // 시간과 시드만으로 정해져 호스트·원격 화면이 같은 움직임을 그린다. 던지기 외에는 0.
+    public static Vector3 HeadKnock(AvatarInteractionSpec spec, int seed, float elapsedSeconds)
+    {
+        if (spec.Kind != AvatarInteractionKind.Throw) return Vector3.zero;
+
+        float pitch = 0f;
+        float yaw = 0f;
+        float roll = 0f;
+        for (int i = 0; i < spec.PropCount; i++)
+        {
+            float k = KnockCurve(elapsedSeconds - HitTime(spec, i));
+            float side = ThrowSide(seed, i);
+            pitch -= KnockPitchDegrees * k;
+            yaw -= KnockYawDegrees * side * k;
+            roll += KnockRollDegrees * side * k;
+        }
+
+        return ClampKnock(new Vector3(pitch, yaw, roll));
+    }
+
+    // 여러 소품·상호작용의 넉백을 더한 값이 한 번의 KnockMaxScale배를 넘지 않게 자른다.
+    public static Vector3 ClampKnock(Vector3 knock)
+    {
+        return new Vector3(
+            Mathf.Clamp(knock.x, -KnockPitchDegrees * KnockMaxScale, 0f),
+            Mathf.Clamp(knock.y, -KnockYawDegrees * KnockMaxScale, KnockYawDegrees * KnockMaxScale),
+            Mathf.Clamp(knock.z, -KnockRollDegrees * KnockMaxScale, KnockRollDegrees * KnockMaxScale));
+    }
+
+    // index번째 소품이 머리에 닿는 시각(트리거 기준 초).
+    public static float HitTime(AvatarInteractionSpec spec, int index)
+    {
+        return index * spec.PropInterval + spec.PropSeconds;
     }
 
     // 시드가 같으면 어느 PC에서든 같은 소품 순서를 고른다(원격 화면도 같은 소품을 보게). 바로 앞과 같은 소품은 피한다.

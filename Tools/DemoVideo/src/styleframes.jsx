@@ -1,6 +1,6 @@
 import { AbsoluteFill, Img, Still, registerRoot } from "remotion";
 
-import { C, Canvas, ChapterTag, FONT, GAP, H, Legend, LineChart, NUMERIC, Panel, Pill, ProofBadge, SAFE_X, SAFE_Y, TYPE, W, clock, frameFile, loadRuns } from "./design.jsx";
+import { C, Canvas, ChapterTag, FONT, GAP, H, Legend, LineChart, NUMERIC, Panel, Pill, SAFE_X, SAFE_Y, TYPE, W, clock, frameFile, loadRuns } from "./design.jsx";
 
 // 시연 영상 디자인 방향을 정하기 위한 정지 화면 시안 3장. 기존 Demo 컴포지션과 분리해 둔다.
 // 렌더: npx remotion still src/styleframes.jsx <Hook|Filter|Remote> out/style/<이름>.png
@@ -29,7 +29,6 @@ const HookFrame = () => {
       {/* 글자 대비 확보용 하단 그림자 */}
       <div style={{ position: "absolute", left: 0, bottom: 0, width: half, height: 420, background: "linear-gradient(transparent, rgba(11,13,18,0.92))" }} />
       <div style={{ position: "absolute", left: SAFE_X, top: SAFE_Y, fontSize: TYPE.chapter, fontWeight: 700, letterSpacing: 1 }}>Project Virtual</div>
-      <ProofBadge seconds={HOOK.time} style={{ right: SAFE_X, top: SAFE_Y }} />
       <div style={{ position: "absolute", left: SAFE_X, bottom: SAFE_Y + 40, fontSize: TYPE.headline, fontWeight: 700, lineHeight: 1.25 }}>
         고개를 돌리면<br />아바타가 바로 따라옵니다
       </div>
@@ -88,7 +87,6 @@ const FilterFrame = ({ values }) => {
   return (
     <Canvas>
       <ChapterTag number="02" name="품질 · 떨림 필터" />
-      <ProofBadge seconds={DOTS_WINDOW[1]} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <Panel src={frameFile(FILTER.off.run, FILTER.off.frame)} label="필터 끔" tone={C.warn} x={SAFE_X} y={top} w={panelW} h={panelH} />
       <Panel src={frameFile(FILTER.on.run, FILTER.on.frame)} label="필터 켬 (One Euro)" active x={SAFE_X + panelW + GAP} y={top} w={panelW} h={panelH} />
       <FilterBand x={SAFE_X + 8} y={bandY} w={panelW - 16} rows={values[FILTER.off.run] ?? []} color={C.warn} verdict="덜컹거림"
@@ -113,7 +111,6 @@ const RemoteFrame = ({ values }) => {
   return (
     <Canvas>
       <ChapterTag number="03" name="원격 · Photon Fusion 동기화" />
-      <ProofBadge seconds={t} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <Panel label="사람" x={SAFE_X} y={top} w={panelW} h={panelH}>
         <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: TYPE.small, color: C.sub }}>얼굴 촬영 자리</div>
       </Panel>

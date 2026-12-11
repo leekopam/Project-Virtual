@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // 상호작용을 재생한다: 소품(음식·손)을 머리 기준으로 움직이고, 반응 표정을 애니메이터 표정 층에 섞는다.
+// 던진 소품이 맞으면 머리가 밀렸다 돌아오고(넉백), 맞은 자리에 작은 별 조각이 튄다.
 // 여러 번 요청하면 동시에 재생한다(최대 MaxRuns개). 반응 표정 모양은 가장 최근 상호작용, 세기는 재생 중인 것 중 가장 센 값을 따른다.
 // 머리 뼈 위치가 확정된 뒤 소품을 붙이도록 애니메이터·VRM보다 늦게 실행한다.
 // 원격 화면에서는 애니메이터가 꺼져 있어 표정 층이 쓰이지 않고, 반응 표정은 호스트가 보낸 프레임으로 보인다.
@@ -10,6 +11,7 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
 {
     public const string ThrowPropName = "InteractionProp";
     public const string HandPropName = "InteractionHand";
+    public const string HitBurstName = "InteractionHitBurst";
     public const int MaxRuns = 3; // 던지기 4개 × 3 = 화면 소품 최대 12개
 
     private const string ReactionLayerName = FacialMocapExpressionLayers.ReactionLayer;
@@ -34,6 +36,12 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
     private static readonly Vector3 PetHandScale = new Vector3(0.12f, 0.04f, 0.15f);
     private static readonly Color BallColor = new Color(1f, 0.55f, 0.2f);
     private static readonly Color HandColor = new Color(1f, 0.85f, 0.75f);
+    // 맞은 자리의 별 조각: 8개가 0.28초 동안 사방으로 퍼지며 작아진다(Warudo 피격 파티클과 같은 역할).
+    private const int BurstPartCount = 8;
+    private const float BurstSeconds = 0.28f;
+    private const float BurstSpeed = 0.6f;
+    private const float BurstPartSize = 0.022f;
+    private static readonly Color BurstColor = new Color(1f, 0.93f, 0.5f);
     private static readonly int ColorProperty = Shader.PropertyToID("_Color");
     private const string PrimitiveShaderName = "Sprites/Default"; // 빌드에 항상 포함되는 조명 없는 셰이더(소품이 역광에서 어둡게 보이지 않게)
     private const string PropFolder = "InteractionProps";              // Resources 아래 음식 모델(Kenney Food Kit, CC0)
@@ -55,11 +63,15 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
         public readonly Vector3[] Starts;
         public readonly Vector3[] HitPoints;
         public readonly float[] Sides; // 날아오는 쪽: 오른쪽 1, 왼쪽 -1
+        public readonly bool[] HasHit; // 맞는 순간 별 조각을 한 번만 띄우기 위한 표시
+        public readonly int Seed;
 
-        public Run(AvatarInteractionSpec spec, float startTime)
+        public Run(AvatarInteractionSpec spec, float startTime, int seed)
         {
             Spec = spec;
             StartTime = startTime;
+            Seed = seed;
+            HasHit = new bool[spec.PropCount];
             Props = new Transform[spec.PropCount];
             Starts = new Vector3[spec.PropCount];
             HitPoints = new Vector3[spec.PropCount];
@@ -67,7 +79,23 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
         }
     }
 
+    // 맞은 자리에서 퍼지는 별 조각 묶음.
+    private sealed class Burst
+    {
+        public readonly Transform[] Parts = new Transform[BurstPartCount];
+        public readonly Vector3[] Directions = new Vector3[BurstPartCount];
+        public Vector3 Origin;
+        public float StartTime;
+    }
+
     private readonly List<Run> runs = new List<Run>();
+    private readonly List<Burst> bursts = new List<Burst>();
+
+    // 지난 프레임에 머리에 더한 넉백. 다른 스크립트가 이번 프레임에 머리를 다시 쓰지 않았으면 되돌려 누적을 막는다.
+    private Transform knockedHead;
+    private Quaternion headBeforeKnock;
+    private Quaternion headAfterKnock;
+    private Quaternion currentKnock = Quaternion.identity; // 이번 프레임 넉백 회전. 맞는 위치도 밀린 이마를 따라가게 쓴다.
 
     public bool IsPlaying => runs.Count > 0;
     public int PlayCount { get; private set; }
@@ -102,11 +130,11 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
 
         if (runs.Count >= MaxRuns) EndRun(0); // 가장 오래된 상호작용부터 지운다
 
-        var run = new Run(AvatarInteractions.Get(kind), Time.time);
+        var run = new Run(AvatarInteractions.Get(kind), Time.time, seed);
         int[] picks = AvatarInteractions.PickProps(seed, run.Spec.PropCount, PropCatalog().Length);
         for (int i = 0; i < run.Props.Length; i++)
         {
-            run.Sides[i] = ((seed + i) & 1) == 0 ? 1f : -1f;
+            run.Sides[i] = AvatarInteractions.ThrowSide(seed, i);
             run.HitPoints[i] = HitPoint(head, run.Sides[i]); // 첫 프레임에 비행이 이미 끝났어도 맞는 위치가 정해져 있게 한다
             run.Starts[i] = head.position + AvatarRoot.forward * ThrowStartDistance + AvatarRoot.right * (ThrowStartSide * run.Sides[i])
                 + Vector3.up * (ThrowStartHeight + (i % 2) * ThrowStartHeightStep);
@@ -124,10 +152,12 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (runs.Count == 0) return;
+        RestoreHeadKnock();
+        if (runs.Count == 0 && bursts.Count == 0) return;
 
         Transform head = ResolveHead();
         float reactionBlend = 0f;
+        Vector3 knock = Vector3.zero;
         for (int r = runs.Count - 1; r >= 0; r--)
         {
             Run run = runs[r];
@@ -140,12 +170,47 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
                 continue;
             }
 
-            if (head == null) continue;
-            for (int i = 0; i < run.Props.Length; i++)
-                if (run.Props[i] != null) MoveProp(run, i, head, elapsed);
+            knock += AvatarInteractions.HeadKnock(run.Spec, run.Seed, elapsed);
         }
 
+        if (head != null)
+        {
+            // 머리를 먼저 밀어 두어야 소품이 밀린 이마를 따라간다.
+            ApplyHeadKnock(head, AvatarInteractions.ClampKnock(knock));
+            foreach (Run run in runs)
+                for (int i = 0; i < run.Props.Length; i++)
+                    if (run.Props[i] != null) MoveProp(run, i, head, Time.time - run.StartTime);
+        }
+
+        UpdateBursts();
         if (animator != null) animator.ExpressionLayers.SetBlend(ReactionLayerName, reactionBlend);
+    }
+
+    // 아바타 축 기준으로 머리를 돌린다. 애니메이터가 매 프레임 머리 각도를 새로 쓰므로 그 위에 더해진다.
+    private void ApplyHeadKnock(Transform head, Vector3 knockDegrees)
+    {
+        currentKnock = Quaternion.identity;
+        if (knockDegrees == Vector3.zero) return;
+
+        Transform root = AvatarRoot;
+        currentKnock = Quaternion.AngleAxis(knockDegrees.y, root.up)
+            * Quaternion.AngleAxis(knockDegrees.x, root.right)
+            * Quaternion.AngleAxis(knockDegrees.z, root.forward);
+        knockedHead = head;
+        headBeforeKnock = head.localRotation;
+        head.rotation = currentKnock * head.rotation;
+        headAfterKnock = head.localRotation;
+    }
+
+    // 원격 화면처럼 새 프레임이 없어 머리를 다시 쓰지 않는 경우, 지난 넉백을 빼 원래 각도로 돌린다.
+    private void RestoreHeadKnock()
+    {
+        currentKnock = Quaternion.identity;
+        if (knockedHead == null) return;
+
+        bool headUnchangedSinceKnock = knockedHead.localRotation == headAfterKnock;
+        if (headUnchangedSinceKnock) knockedHead.localRotation = headBeforeKnock;
+        knockedHead = null;
     }
 
     private Transform AvatarRoot => animator != null ? animator.transform : transform;
@@ -189,15 +254,67 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
         }
 
         // 맞은 뒤에는 뒤로 튕기며 떨어진다.
+        if (!run.HasHit[index])
+        {
+            run.HasHit[index] = true;
+            SpawnBurst(run.HitPoints[index]);
+        }
+
         float t = propElapsed - run.Spec.PropSeconds;
         Vector3 back = (run.Starts[index] - run.HitPoints[index]).normalized;
         prop.position = run.HitPoints[index] + back * (FallBackSpeed * t) + Vector3.down * (0.5f * FallGravity * t * t);
         prop.gameObject.SetActive(t < FallSeconds);
     }
 
+    private void SpawnBurst(Vector3 origin)
+    {
+        var burst = new Burst { Origin = origin, StartTime = Time.time };
+        Transform root = AvatarRoot;
+        for (int i = 0; i < BurstPartCount; i++)
+        {
+            float angle = i * 2f * Mathf.PI / BurstPartCount;
+            // 얼굴 앞 평면으로 퍼지고 카메라 쪽으로 조금 튀어나온다.
+            burst.Directions[i] = (root.right * Mathf.Cos(angle) + Vector3.up * Mathf.Sin(angle) + root.forward * 0.3f).normalized;
+            burst.Parts[i] = CreatePrimitiveProp(HitBurstName, Vector3.one * BurstPartSize, BurstColor);
+            burst.Parts[i].position = origin;
+        }
+
+        bursts.Add(burst);
+    }
+
+    private void UpdateBursts()
+    {
+        for (int b = bursts.Count - 1; b >= 0; b--)
+        {
+            Burst burst = bursts[b];
+            float t = Time.time - burst.StartTime;
+            if (t >= BurstSeconds)
+            {
+                EndBurst(b);
+                continue;
+            }
+
+            float scale = BurstPartSize * (1f - t / BurstSeconds);
+            for (int i = 0; i < BurstPartCount; i++)
+            {
+                if (burst.Parts[i] == null) continue; // 장면 전환 등으로 밖에서 지워진 조각
+                burst.Parts[i].position = burst.Origin + burst.Directions[i] * (BurstSpeed * t);
+                burst.Parts[i].localScale = Vector3.one * scale;
+            }
+        }
+    }
+
+    private void EndBurst(int index)
+    {
+        foreach (Transform part in bursts[index].Parts)
+            if (part != null) DestroyForCurrentMode(part.gameObject);
+        bursts.RemoveAt(index);
+    }
+
     private Vector3 HitPoint(Transform head, float side)
     {
-        return head.position + Vector3.up * HitAboveHead + AvatarRoot.forward * HitFrontOfHead + AvatarRoot.right * (HitSpread * side);
+        Vector3 offset = Vector3.up * HitAboveHead + AvatarRoot.forward * HitFrontOfHead + AvatarRoot.right * (HitSpread * side);
+        return head.position + currentKnock * offset; // 머리 뼈(목 쪽)를 중심으로 밀린 이마 위치
     }
 
     // 음식 모델을 하나 만든다. 회전 중심이 모델 가운데가 되도록 빈 부모 아래에 둔다. 모델이 없으면 주황색 공을 쓴다.
@@ -267,6 +384,8 @@ public sealed class AvatarInteractionPlayer : MonoBehaviour
     public void Stop()
     {
         for (int r = runs.Count - 1; r >= 0; r--) EndRun(r);
+        for (int b = bursts.Count - 1; b >= 0; b--) EndBurst(b);
+        RestoreHeadKnock();
         if (animator != null) animator.ExpressionLayers.SetBlend(ReactionLayerName, 0f);
     }
 

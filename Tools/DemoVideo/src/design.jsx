@@ -98,16 +98,6 @@ const collectTexts = (root) => {
   return texts;
 };
 
-// 실제 녹화 장면에만 붙이는 증거 배지: 무편집·배속 여부와 녹화 시각.
-export const ProofBadge = ({ seconds, mode = "녹화 재생", note = "무편집", speed = "1.0배속", style }) => (
-  <div data-fit style={{ position: "absolute", display: "flex", alignItems: "center", gap: 14, padding: "10px 20px", borderRadius: 999,
-    background: "rgba(11,13,18,0.78)", border: `1px solid ${C.line}`, fontSize: TYPE.small, color: C.text, ...style }}>
-    <span style={{ width: 14, height: 14, borderRadius: 7, background: C.live }} />
-    <span>{mode} · {note} · {speed}</span>
-    {typeof seconds === "number" ? <span style={{ color: C.sub, ...NUMERIC }}>{clock(seconds)}</span> : null}
-  </div>
-);
-
 export const ChapterTag = ({ number, name }) => (
   <div style={{ position: "absolute", left: SAFE_X, top: SAFE_Y, display: "flex", alignItems: "baseline", gap: 16, fontSize: TYPE.chapter }}>
     <span style={{ color: C.accent, fontWeight: 700, ...NUMERIC }}>{number}</span>

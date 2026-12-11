@@ -1,6 +1,6 @@
 import { AbsoluteFill, Img, interpolate, OffthreadVideo, Series, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 
-import { C, Canvas, ChapterTag, GAP, H, Legend, LineChart, NUMERIC, Panel, Pill, ProofBadge, SAFE_X, SAFE_Y, TYPE, W, frameFile } from "./design.jsx";
+import { C, Canvas, ChapterTag, GAP, H, Legend, LineChart, NUMERIC, Panel, Pill, SAFE_X, SAFE_Y, TYPE, W, frameFile } from "./design.jsx";
 import { jitterSummary, FILTER_PLAY, FILTER_REPLAY, DROPOUT_START, HOOK_PHONE_OFFSET, HOOK_START, REMOTE_PLAY, REMOTE_REPLAY_SPAN, replayRate, SHOWCASE_SCENES, showcaseFrames } from "./showcaseScenes.mjs";
 import { FPS, rowAt } from "./timeline.mjs";
 
@@ -106,7 +106,6 @@ const Hook = ({ values }) => {
       {row ? <Img src={frameFile("hook_live", row.frame)} style={{ position: "absolute", left: half, top: 0, width: half, height: H, objectFit: "cover" }} /> : null}
       <div style={{ position: "absolute", left: half - 2, top: 0, width: 4, height: H, background: C.accent }} />
       <div style={{ position: "absolute", left: 0, bottom: 0, width: half, height: 420, background: "linear-gradient(transparent, rgba(11,13,18,0.92))" }} />
-      <ProofBadge seconds={t} mode="iPhone 실시간 입력" style={{ right: SAFE_X, top: SAFE_Y }} />
       <div style={{ position: "absolute", left: SAFE_X, top: SAFE_Y }}><Pill>iPhone 화면 · 좌우 반전</Pill></div>
       <div style={{ position: "absolute", left: half + 40, top: SAFE_Y + 70 }}><Pill active>PC · Unity 아바타</Pill></div>
       <div style={{ position: "absolute", right: half + 40, top: SAFE_Y, textAlign: "right" }}>
@@ -133,7 +132,6 @@ const IPhone = ({ values, start }) => {
   return (
     <>
       <ChapterTag number="01" name="입력 · iPhone 얼굴 추적" />
-      <ProofBadge seconds={t} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <CapturePanel run="avatar_filter_on" values={values} start={start} x={SAFE_X} y={TOP} w={panelW} h={panelH} label="Unity 아바타" active />
       <div style={{ position: "absolute", left: railX, top: TOP, width: W - SAFE_X - railX }}>
         <Enter><div style={{ fontSize: TYPE.small, color: C.sub, marginBottom: 24 }}>iPhone이 보낸 값</div></Enter>
@@ -197,7 +195,6 @@ const Filter = ({ values, seconds, jitter }) => {
   return (
     <>
       <ChapterTag number="02" name="품질 · 떨림 필터" />
-      <ProofBadge seconds={t} speed={isReplay ? `${rate.toFixed(2)}배속 다시 보기` : "1.0배속"} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       {sides.map((side, i) => {
         const x = SAFE_X + i * (HALF_W + GAP);
         const row = rowNow(values, side.run, t);
@@ -232,7 +229,6 @@ const Dropout = ({ values, metrics }) => {
   return (
     <>
       <ChapterTag number="02" name="품질 · 입력이 끊겨도 자연스럽게" />
-      <ProofBadge seconds={t} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <CapturePanel run="avatar_dropout" values={values} start={DROPOUT_START} x={SAFE_X} y={TOP} w={panelW} h={panelH}
         label={isReceiving ? "입력 수신 중" : "입력 끊김"} tone={isReceiving ? undefined : C.warn} active={isReceiving} />
       <div style={{ position: "absolute", left: railX, top: TOP, width: W - SAFE_X - railX, display: "flex", flexDirection: "column", gap: 40 }}>
@@ -287,7 +283,6 @@ const Remote = ({ values, plan, seconds }) => {
   return (
     <>
       <ChapterTag number="03" name="원격 · 다른 PC와 동기화" />
-      <ProofBadge seconds={t} speed={isReplay ? `${rate.toFixed(1)}배속 다시 보기` : "1.0배속"} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <Panel src={host ? frameFile("net_loss0_host", host.frame) : null} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="호스트 PC" />
       <Panel src={client ? frameFile("net_loss0_client", client.frame) : null} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH}
         label="원격 PC" active verdict={isReplay && plan.remoteLag !== null ? `약 ${plan.remoteLag.toFixed(2)}초 뒤 따라옴` : null} />
@@ -318,7 +313,6 @@ const Loss = ({ values, start, startTen, seconds }) => {
   return (
     <>
       <ChapterTag number="03" name="원격 · 데이터가 빠져도 끊기지 않음" />
-      <ProofBadge seconds={t} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <CapturePanel run="net_loss0_client" values={values} start={start} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="입력 손실 0%" active />
       <CapturePanel run="net_loss10_client" values={values} start={startTen} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} label="입력 손실 10%" tone={C.warn} />
       <Band x={SAFE_X} y={TOP + panelH + 28} w={W - SAFE_X * 2} title="입력 10%를 잃어도 두 선이 거의 겹침" />
@@ -338,7 +332,6 @@ const Loss = ({ values, start, startTen, seconds }) => {
 const Camera = ({ values, start }) => (
   <>
     <ChapterTag number="03" name="원격 · 카메라 전환 동기화" />
-    <ProofBadge seconds={start + useSeconds()} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
     <CapturePanel run="net_camera_client" values={values} start={start} x={WIDE_X} y={TOP} w={WIDE_W} h={WIDE_H} label="원격 PC 화면" active />
     <Band x={WIDE_X} y={TOP + WIDE_H + 28} w={WIDE_W} title="호스트 PC에서 카메라를 바꾸면 원격 화면도 같이 바뀜" />
   </>
@@ -347,9 +340,9 @@ const Camera = ({ values, start }) => (
 // ---- 04 방송: 소품 ----
 // 네트워크 확인 빌드의 자동 상호작용(-auto-interaction 3)으로 3초마다 던지기·쓰다듬기를 번갈아 실행한 캡처.
 // 원격 화면 기준 사건 시각(초). 음식 4개가 1초 안에 연달아 맞아 1배속 뒤 던지기 순간을 느리게 다시 보여 준다.
-const PROP_EVENTS = [[12.3, "음식 4개 던짐"], [15.3, "쓰다듬기"], [18.3, "음식 4개 던짐"]];
+const PROP_EVENTS = [[7.2, "음식 4개 던짐"], [10.2, "쓰다듬기"], [13.2, "음식 4개 던짐"]];
 const PROPS_PLAY = 5;
-const PROPS_REPLAY = { start: 12.5, span: 0.9 };
+const PROPS_REPLAY = { start: 7.4, span: 0.9 };
 const EVENT_SHOW = 1.2;
 const Props = ({ values, start, startHost, seconds }) => {
   const panelH = PAIR_H;
@@ -364,11 +357,10 @@ const Props = ({ values, start, startHost, seconds }) => {
   return (
     <>
       <ChapterTag number="04" name="방송 · 소품 던지기 반응" />
-      <ProofBadge seconds={t} speed={isReplay ? `${rate.toFixed(2)}배속 다시 보기` : "1.0배속"} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <Panel src={host ? frameFile("net_props_host", host.frame) : null} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="호스트 PC" verdict={event?.[1]} />
       <Panel src={client ? frameFile("net_props_client", client.frame) : null} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} label="원격 PC" active verdict={event?.[1]} />
-      <Band x={SAFE_X} y={TOP + panelH + 40} w={W - SAFE_X * 2} title="연달아 날아온 음식과 쓰다듬기에 아바타가 반응">
-        원격 PC에도 같은 음식이 같은 순서로 날아옴
+      <Band x={SAFE_X} y={TOP + panelH + 40} w={W - SAFE_X * 2} title="음식에 맞으면 고개가 밀렸다 돌아오고, 쓰다듬으면 웃음">
+        원격 PC에도 같은 음식이 같은 순서로 날아와 같은 자리에 맞음
       </Band>
     </>
   );
@@ -389,7 +381,6 @@ const Alpha = ({ values }) => {
   return (
     <>
       <ChapterTag number="04" name="방송 · 투명 배경으로 OBS 합성" />
-      <ProofBadge mode="OBS 녹화" speed="1.0배속" style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <Panel x={SAFE_X} y={TOP} w={HALF_W} h={panelH}>
         <div style={{ position: "absolute", inset: 0, background: CHECKER }} />
         {sendRow ? <Img src={alphaFrame(sendRow.frame)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} /> : null}
@@ -413,7 +404,6 @@ const WARUDO_X = (W - WARUDO_W) / 2;
 const Warudo = ({ start }) => (
     <>
       <ChapterTag number="04" name="방송 · Warudo로 VMC 송신" />
-      <ProofBadge mode="Warudo 화면 녹화" seconds={start + useSeconds()} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <Panel x={WARUDO_X} y={TOP} w={WARUDO_W} h={WARUDO_H} active>
         <OffthreadVideo src={WARUDO_VIDEO} startFrom={Math.round(start * FPS)} muted style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
         <div style={{ position: "absolute", left: 20, top: 20 }}><Pill active>Warudo 화면</Pill></div>

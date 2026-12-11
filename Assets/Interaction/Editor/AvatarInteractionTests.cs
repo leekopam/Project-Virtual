@@ -74,6 +74,51 @@ public class AvatarInteractionTests
     }
 
     [Test]
+    public void KnockCurve_PeaksRightAfterHitAndSettlesWithinHalfSecond()
+    {
+        Assert.That(AvatarInteractions.KnockCurve(-0.1f), Is.EqualTo(0f));
+        Assert.That(AvatarInteractions.KnockCurve(0f), Is.EqualTo(0f));
+        Assert.That(AvatarInteractions.KnockCurve(AvatarInteractions.KnockPeakSeconds), Is.EqualTo(1f).Within(1e-4f));
+        Assert.That(AvatarInteractions.KnockCurve(0.5f), Is.LessThan(0.02f));
+    }
+
+    [Test]
+    public void HeadKnock_PushesHeadBackAndAwayFromHitSideThenReturns()
+    {
+        AvatarInteractionSpec spec = AvatarInteractions.Get(AvatarInteractionKind.Throw);
+        float firstHit = AvatarInteractions.HitTime(spec, 0);
+        float lastHit = AvatarInteractions.HitTime(spec, spec.PropCount - 1);
+
+        Assert.That(AvatarInteractions.HeadKnock(spec, 0, firstHit - 0.01f), Is.EqualTo(Vector3.zero));
+
+        // 시드 0의 첫 소품은 오른쪽(1)에서 온다: 고개가 뒤로 젖혀지고 왼쪽으로 돌며 왼쪽으로 갸웃한다.
+        Vector3 hitFromRight = AvatarInteractions.HeadKnock(spec, 0, firstHit + AvatarInteractions.KnockPeakSeconds);
+        Assert.That(AvatarInteractions.ThrowSide(0, 0), Is.EqualTo(1f));
+        Assert.That(hitFromRight.x, Is.LessThan(-5f));
+        Assert.That(hitFromRight.y, Is.LessThan(-3f));
+        Assert.That(hitFromRight.z, Is.GreaterThan(3f));
+
+        Vector3 hitFromLeft = AvatarInteractions.HeadKnock(spec, 1, firstHit + AvatarInteractions.KnockPeakSeconds);
+        Assert.That(hitFromLeft.y, Is.EqualTo(-hitFromRight.y).Within(1e-4f));
+
+        Vector3 settled = AvatarInteractions.HeadKnock(spec, 0, lastHit + 0.6f);
+        Assert.That(settled.magnitude, Is.LessThan(0.5f));
+    }
+
+    [Test]
+    public void HeadKnock_StaysWithinLimitAndIsZeroForPet()
+    {
+        AvatarInteractionSpec spec = AvatarInteractions.Get(AvatarInteractionKind.Throw);
+        float limit = AvatarInteractions.KnockPitchDegrees * AvatarInteractions.KnockMaxScale;
+        for (float t = 0f; t < spec.TotalSeconds; t += 0.01f)
+            Assert.That(AvatarInteractions.HeadKnock(spec, 0, t).x, Is.GreaterThanOrEqualTo(-limit - 1e-4f));
+
+        Assert.That(AvatarInteractions.ClampKnock(new Vector3(-100f, 100f, -100f)).x, Is.EqualTo(-limit).Within(1e-4f));
+        AvatarInteractionSpec pet = AvatarInteractions.Get(AvatarInteractionKind.Pet);
+        Assert.That(AvatarInteractions.HeadKnock(pet, 0, 1f), Is.EqualTo(Vector3.zero));
+    }
+
+    [Test]
     public void Reaction_RampsInAndOutThenEnds()
     {
         AvatarInteractionSpec spec = AvatarInteractions.Get(AvatarInteractionKind.Pet);
