@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 렌더된 시연 영상에서 README용 GIF를 장면별로 잘라 만듦.
+# 렌더된 시연 영상에서 README용 GIF를 장면별로 잘라 만들고, 상단 영상 업로드본(10MB 이하)도 만듦.
 # 사용: bash scripts/makeReadmeGifs.sh [입력 mp4] [출력 폴더]
 # 장면 시작·길이(초)는 showcaseScenes.mjs의 SHOWCASE_SCENES 순서를 따름(90초 기준).
 # 장면 전환 효과가 섞이지 않도록 앞뒤 0.3초씩 잘라 냄.
 set -euo pipefail
-IN="${1:-out/showcase_v16.mp4}"
+IN="${1:-out/showcase_v17.mp4}"
 OUT="${2:-../../Media/Readme}"
 WIDTH=720
 FPS=12
@@ -31,3 +31,10 @@ for row in "${SCENES[@]}"; do
     "$OUT/$name.gif"
   echo "$OUT/$name.gif $(du -k "$OUT/$name.gif" | cut -f1)KB"
 done
+
+# README 상단 영상 업로드본: GitHub 첨부 한도(10MB) 안으로 소리 없이 2패스 압축.
+UPLOAD="${IN%.mp4}_github.mp4"
+PASSLOG="$(mktemp -d)/pass"
+ffmpeg -v error -y -i "$IN" -c:v libx264 -preset slow -b:v 780k -pass 1 -passlogfile "$PASSLOG" -an -f mp4 /dev/null
+ffmpeg -v error -y -i "$IN" -c:v libx264 -preset slow -b:v 780k -pass 2 -passlogfile "$PASSLOG" -an -movflags +faststart "$UPLOAD"
+echo "$UPLOAD $(du -k "$UPLOAD" | cut -f1)KB"
