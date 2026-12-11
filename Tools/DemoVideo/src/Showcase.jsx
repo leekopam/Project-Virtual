@@ -114,8 +114,8 @@ const Hook = ({ values }) => {
       </div>
       <div style={{ position: "absolute", left: SAFE_X, bottom: SAFE_Y + 40 }}>
         <Enter delay={6}><div style={{ fontSize: TYPE.label, fontWeight: 700, color: C.accent, marginBottom: 12 }}>Project Virtual</div></Enter>
-        <Enter delay={16}><div style={{ fontSize: TYPE.headline, fontWeight: 700, lineHeight: 1.25 }}>내 얼굴 그대로 움직이는</div></Enter>
-        <Enter delay={26}><div style={{ fontSize: TYPE.headline, fontWeight: 700, lineHeight: 1.25 }}>방송용 아바타</div></Enter>
+        <Enter delay={16}><div style={{ fontSize: TYPE.headline, fontWeight: 700, lineHeight: 1.25 }}>지금 짓는 이 표정 그대로,</div></Enter>
+        <Enter delay={26}><div style={{ fontSize: TYPE.headline, fontWeight: 700, lineHeight: 1.25 }}>어디서든 같은 무대로</div></Enter>
       </div>
     </>
   );

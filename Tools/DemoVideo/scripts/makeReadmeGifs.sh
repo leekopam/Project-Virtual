@@ -4,7 +4,7 @@
 # 장면 시작·길이(초)는 showcaseScenes.mjs의 SHOWCASE_SCENES 순서를 따름(90초 기준).
 # 장면 전환 효과가 섞이지 않도록 앞뒤 0.3초씩 잘라 냄.
 set -euo pipefail
-IN="${1:-out/showcase_v17.mp4}"
+IN="${1:-out/showcase_v18.mp4}"
 OUT="${2:-../../Media/Readme}"
 WIDTH=720
 FPS=12
