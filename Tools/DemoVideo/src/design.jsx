@@ -85,7 +85,7 @@ export const Panel = ({ src, label, active, tone, verdict, x, y, w, h, children 
 );
 
 // 시간에 따른 값 그래프. series: [{ rows, key, shift, color, width }]
-export const LineChart = ({ x, y, w, h, series, from, to, until = to, min, max, unit, ticks }) => {
+export const LineChart = ({ x, y, w, h, series, from, to, until = to, min, max, unit, ticks, cursor }) => {
   const px = (t) => ((t - from) / (to - from)) * w;
   const py = (v) => h - ((v - min) / (max - min)) * h;
   return (
@@ -104,6 +104,7 @@ export const LineChart = ({ x, y, w, h, series, from, to, until = to, min, max, 
           .join(" ");
         return <polyline key={s.color} points={points} fill="none" stroke={s.color} strokeWidth={s.width ?? 4} strokeLinejoin="round" />;
       })}
+      {typeof cursor === "number" ? <line x1={px(cursor)} x2={px(cursor)} y1={0} y2={h} stroke={C.text} strokeWidth={2} strokeDasharray="6 6" /> : null}
     </svg>
   );
 };

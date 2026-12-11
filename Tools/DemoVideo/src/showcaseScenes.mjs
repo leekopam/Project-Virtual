@@ -1,6 +1,6 @@
 // 시연 영상 1차본(Showcase)의 장면 순서·길이와 재생 구간 계산 (순수 로직, React·Remotion 의존 없음).
 // 장(章): 입력 -> 품질 -> 원격 -> 방송 -> 구조. 실제 녹화는 같은 녹화를 재생한 캡처 프레임을 쓴다.
-import { alignedTime, FPS, pickWindow } from "./timeline.mjs";
+import { alignedTime, FPS, pickWindow, rowAt } from "./timeline.mjs";
 
 export const SHOWCASE_SCENES = [
   { id: "hook", seconds: 6 },
@@ -9,7 +9,7 @@ export const SHOWCASE_SCENES = [
   { id: "webcam", seconds: 5 },
   { id: "filter", seconds: 9 },
   { id: "dropout", seconds: 7 },
-  { id: "remote", seconds: 10 },
+  { id: "remote", seconds: 13 },
   { id: "loss", seconds: 6 },
   { id: "camera", seconds: 6 },
   { id: "props", seconds: 8 },
@@ -26,10 +26,14 @@ export const SHOWCASE_RUNS = ["avatar_filter_on", "avatar_filter_off", "avatar_d
 // 필터 장면: 1배속 구간 뒤 같은 구간을 느리게 다시 보여 준다(화면에 배속 표기).
 export const FILTER_PLAY = { start: 9.5, seconds: 5 };
 export const FILTER_REPLAY = { start: 10.75, span: 1.5 };   // 1.5초 구간을 남은 시간 동안 재생
+// 원격 장면: 1배속 뒤, 가장 빠르게 고개를 돌린 순간 앞뒤를 느리게 다시 보여 두 화면의 지연을 드러낸다.
+export const REMOTE_PLAY = { seconds: 6, lead: 4 };
+export const REMOTE_REPLAY_SPAN = 1.4;
+const LAG_SEARCH = { max: 0.4, step: 1 / 60 };              // 지연 탐색 범위(초)
 export const HOOK_START = 5.0;                              // 고개를 크게 돌리는 7.4초 전후
 export const CAMERA_START = 15.3;                           // 17.3초에 카메라 전환(1080p 재캡처 프레임 차이로 확인)
 export const DROPOUT_START = 37.0;                          // 마지막 패킷 약 40초, 복귀 시작 약 41초
-export const PROPS_START = 12.8;                            // 원격 화면 기준 13.8초 던지기, 16.8초 쓰다듬기, 19.9초 던지기
+export const PROPS_START = 11.8;                            // 원격 화면 기준 12.8초 던지기, 15.8초 쓰다듬기, 18.8초 던지기
 export const WARUDO_START = 5.0;                            // Warudo 창 녹화(warudo_video/warudo.mp4)에서 고개를 크게 돌리는 구간
 
 export const showcaseFrames = (scene) => Math.round(scene.seconds * FPS);
@@ -61,16 +65,49 @@ export function sameRecordingTime(t, starts, fromRun, toRun) {
   return isKnown ? t + lag(fromRun) - lag(toRun) : t;
 }
 
+/** from~to 사이에서 고개 좌우 각도가 가장 빠르게 바뀐 시각(초). 기록이 모자라면 구간 가운데. */
+export function fastestTurn(rows, from, to) {
+  const inside = rows.filter((r) => r.time >= from && r.time <= to);
+  let best = { time: (from + to) / 2, speed: -1 };
+  for (let i = 1; i < inside.length; i += 1) {
+    const dt = inside[i].time - inside[i - 1].time;
+    const speed = dt > 0 ? Math.abs(inside[i].yaw - inside[i - 1].yaw) / dt : 0;
+    if (speed > best.speed) best = { time: (inside[i].time + inside[i - 1].time) / 2, speed };
+  }
+  return best.time;
+}
+
+/**
+ * 원격 화면이 호스트보다 몇 초 늦게 따라오는지 추정한다(같은 실제 시각 기준).
+ * 원격 시각 t의 고개 각도와 호스트 시각 t + shift - lag의 각도 차이가 가장 작은 lag를 고른다.
+ */
+export function estimateLag(hostRows, clientRows, shift, from, to) {
+  const samples = clientRows.filter((r) => r.time >= from && r.time <= to);
+  if (samples.length === 0 || hostRows.length === 0) return null;
+  let best = { lag: 0, error: Infinity };
+  for (let lag = 0; lag <= LAG_SEARCH.max + 1e-9; lag += LAG_SEARCH.step) {
+    const error = samples.reduce((sum, r) => sum + Math.abs(r.yaw - rowAt(hostRows, r.time + shift - lag).yaw), 0) / samples.length;
+    if (error < best.error) best = { lag, error };
+  }
+  return best.lag;
+}
+
 /** 실행본 기록에서 장면별 시작 시각을 정한다. 호스트는 같은 실제 시각, 다른 조건은 같은 녹화 위치로 맞춘다. */
 export function planShowcase(values, starts) {
   const scene = (id) => SHOWCASE_SCENES.find((s) => s.id === id).seconds;
-  const remote = peakStart(values.net_loss0_client ?? [], scene("remote"), 7);
+  const client = values.net_loss0_client ?? [];
+  const remote = peakStart(client, REMOTE_PLAY.seconds, REMOTE_PLAY.lead);
   const hasStarts = starts.net_loss0_client && starts.net_loss0_host;
+  const remoteHost = hasStarts ? alignedTime(remote, starts.net_loss0_client, starts.net_loss0_host) : remote;
+  const turn = fastestTurn(client, remote, remote + REMOTE_PLAY.seconds);
+  const remoteReplay = turn - REMOTE_REPLAY_SPAN / 2;
   const loss = peakStart(values.net_loss0_client ?? [], scene("loss"), 4);
   return {
     iphone: pickWindow(values.avatar_filter_on ?? [], scene("iphone")),
     remote,
-    remoteHost: hasStarts ? alignedTime(remote, starts.net_loss0_client, starts.net_loss0_host) : remote,
+    remoteHost,
+    remoteReplay,
+    remoteLag: hasStarts ? estimateLag(values.net_loss0_host ?? [], client, remoteHost - remote, remote, remote + REMOTE_PLAY.seconds) : null,
     loss,
     lossTen: sameRecordingTime(loss, starts, "net_loss0", "net_loss10"),
     camera: CAMERA_START,

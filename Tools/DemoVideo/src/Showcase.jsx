@@ -1,7 +1,7 @@
 import { AbsoluteFill, Img, interpolate, OffthreadVideo, Series, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 
 import { C, Canvas, ChapterTag, GAP, H, Legend, LineChart, NUMERIC, Panel, Pill, ProofBadge, SAFE_X, SAFE_Y, TYPE, W, frameFile } from "./design.jsx";
-import { jitterSummary, FILTER_PLAY, FILTER_REPLAY, DROPOUT_START, HOOK_START, replayRate, SHOWCASE_SCENES, showcaseFrames } from "./showcaseScenes.mjs";
+import { jitterSummary, FILTER_PLAY, FILTER_REPLAY, DROPOUT_START, HOOK_START, REMOTE_PLAY, REMOTE_REPLAY_SPAN, replayRate, SHOWCASE_SCENES, showcaseFrames } from "./showcaseScenes.mjs";
 import { FPS, rowAt } from "./timeline.mjs";
 
 // 시연 영상 1차본. 원칙: 캐릭터는 가리지 않고(정보는 화면 밖 띠·레일), 실제 녹화엔 재생 방식·배속을 화면 안에 표기,
@@ -61,7 +61,7 @@ const Scene = ({ id, seconds, values, metrics, plan }) => {
     case "webcam": return <Webcam />;
     case "filter": return <Filter values={values} seconds={seconds} jitter={jitterSummary(metrics)} />;
     case "dropout": return <Dropout values={values} metrics={metrics} />;
-    case "remote": return <Remote values={values} plan={plan} />;
+    case "remote": return <Remote values={values} metrics={metrics} plan={plan} seconds={seconds} />;
     case "loss": return <Loss values={values} metrics={metrics} start={plan.loss} startTen={plan.lossTen} />;
     case "camera": return <Camera values={values} start={plan.camera} />;
     case "props": return <Props values={values} start={plan.props} startHost={plan.propsHost} />;
@@ -292,28 +292,41 @@ const Timeline = ({ x, y, w, from, to, now, lastPacket, recovery }) => {
 };
 
 // ---- 03 원격: 동기화 ----
-const Remote = ({ values, plan }) => {
+// 원격 PC만 단색 배경으로 실행해 두 화면이 서로 다른 실행본임을 보이고,
+// 1배속 뒤 가장 빠른 회전 구간을 느리게 다시 틀어 원격이 조금 늦게 따라오는 모습을 보여 준다.
+const Remote = ({ values, metrics, plan, seconds }) => {
   const s = useSeconds();
-  const t = plan.remote + s;
+  const isReplay = s >= REMOTE_PLAY.seconds;
+  const rate = REMOTE_REPLAY_SPAN / (seconds - REMOTE_PLAY.seconds);
+  const t = isReplay ? plan.remoteReplay + (s - REMOTE_PLAY.seconds) * rate : plan.remote + s;
   const shift = plan.remoteHost - plan.remote;
   const panelH = 560;
   const chartY = TOP + panelH + 90;
+  const from = isReplay ? plan.remoteReplay : plan.remote;
+  const to = isReplay ? plan.remoteReplay + REMOTE_REPLAY_SPAN : plan.remote + REMOTE_PLAY.seconds;
+  const host = rowNow(values, "net_loss0_host", t + shift);
+  const client = rowNow(values, "net_loss0_client", t);
+  const sent = [metrics.network?.net_loss0_host?.sent_kbps, metrics.network?.net_loss0_client?.sent_kbps].filter((v) => typeof v === "number");
   return (
     <>
       <ChapterTag number="03" name="원격 · Photon Fusion 동기화" />
-      <ProofBadge seconds={t} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
-      <CapturePanel run="net_loss0_host" values={values} start={plan.remoteHost} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="호스트 PC" />
-      <CapturePanel run="net_loss0_client" values={values} start={plan.remote} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} label="원격 PC" active />
-      <div style={{ position: "absolute", left: SAFE_X, top: chartY - 50, fontSize: TYPE.small, color: C.sub }}>두 PC의 고개 좌우 각도 (같은 시각으로 맞춤)</div>
-      <LineChart x={SAFE_X + 80} y={chartY} w={1080} h={190} from={plan.remote} to={plan.remote + 10} until={t} min={-60} max={60} unit="°" ticks={[-50, 0, 50]}
+      <ProofBadge seconds={t} speed={isReplay ? `${rate.toFixed(1)}배속 다시 보기` : "1.0배속"} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
+      <Panel src={host ? frameFile("net_loss0_host", host.frame) : null} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="호스트 PC" />
+      <Panel src={client ? frameFile("net_loss0_client", client.frame) : null} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH}
+        label="원격 PC · 배경은 원격 설정" active verdict={isReplay && plan.remoteLag !== null ? `약 ${plan.remoteLag.toFixed(2)}초 뒤 따라옴` : null} />
+      <div style={{ position: "absolute", left: SAFE_X, top: chartY - 50, fontSize: TYPE.small, color: C.sub }}>
+        {isReplay ? "같은 순간의 고개 좌우 각도 · 점선이 지금 화면" : "두 PC의 고개 좌우 각도 (같은 시각으로 맞춤)"}
+      </div>
+      <LineChart x={SAFE_X + 80} y={chartY} w={1080} h={190} from={from} to={to} until={isReplay ? to : t} cursor={isReplay ? t : undefined}
+        min={-60} max={60} unit="°" ticks={[-50, 0, 50]}
         series={[
           { rows: values.net_loss0_host ?? [], key: "yaw", shift, color: C.muted, width: 8 },
           { rows: values.net_loss0_client ?? [], key: "yaw", color: C.accent, width: 4 },
         ]} />
-      <Legend items={[[C.muted, "호스트 PC"], [C.accent, "원격 PC"]]} style={{ left: SAFE_X + 80, top: chartY + 214 }} />
+      <Legend items={[[C.muted, "호스트 PC (먼저 움직임)"], [C.accent, "원격 PC"]]} style={{ left: SAFE_X + 80, top: chartY + 214 }} />
       <div style={{ position: "absolute", left: SAFE_X + 1260, top: chartY - 50, display: "flex", flexDirection: "column", gap: 26 }}>
-        <Enter delay={10}><Stat value="약 0.1초" label="두 화면 사이 지연 (45초 측정)" color={C.accent} /></Enter>
-        <Enter delay={18}><Stat value="약 1 KB/s" label="아바타 움직임 전송량 (측정 0.6~1.1)" /></Enter>
+        {plan.remoteLag !== null ? <Enter delay={10}><Stat value={`약 ${plan.remoteLag.toFixed(2)}초`} label="두 화면 사이 지연 (이 녹화에서 측정)" color={C.accent} /></Enter> : null}
+        <Enter delay={18}><Stat value="약 1 KB/s" label={sent.length ? `아바타 움직임 전송량 (측정 ${Math.min(...sent)}~${Math.max(...sent)})` : "아바타 움직임 전송량"} /></Enter>
       </div>
     </>
   );

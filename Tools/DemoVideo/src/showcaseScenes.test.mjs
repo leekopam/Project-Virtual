@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { jitterSummary, peakStart, planShowcase, PROPS_START, replayRate, sameRecordingTime, showcaseTotal, SHOWCASE_SCENES } from "./showcaseScenes.mjs";
+import { estimateLag, fastestTurn, jitterSummary, peakStart, planShowcase, PROPS_START, replayRate, sameRecordingTime, showcaseTotal, SHOWCASE_SCENES } from "./showcaseScenes.mjs";
 
 const rows = (yaws) => yaws.map((yaw, i) => ({ time: i, yaw, pitch: 0, roll: 0, receiving: 1 }));
 
@@ -27,7 +27,7 @@ test("sameRecordingTime은 시작 기록이 없으면 그대로 둔다", () => {
 
 test("planShowcase는 기록이 없어도 장면 틀을 만든다", () => {
   const plan = planShowcase({}, {});
-  assert.deepEqual(Object.keys(plan).sort(), ["camera", "iphone", "loss", "lossTen", "props", "propsHost", "remote", "remoteHost", "warudo"]);
+  assert.deepEqual(Object.keys(plan).sort(), ["camera", "iphone", "loss", "lossTen", "props", "propsHost", "remote", "remoteHost", "remoteLag", "remoteReplay", "warudo"]);
 });
 
 test("jitterSummary는 필터 전후 떨림과 감소율을 낸다", () => {
@@ -50,4 +50,18 @@ test("planShowcase는 소품 캡처의 호스트 시각을 원격 접속 지연�
   assert.equal(plan.props, PROPS_START);
   assert.ok(Math.abs(plan.propsHost - (PROPS_START + 6.066)) < 1e-9);
   assert.equal(planShowcase({}, {}).propsHost, PROPS_START);
+});
+
+const sweep = (lag) => Array.from({ length: 120 }, (_, i) => ({ time: i / 30, yaw: 40 * Math.sin((i / 30 - lag) * 3) }));
+
+test("estimateLag는 원격이 늦게 따라오는 시간을 찾는다", () => {
+  const lag = estimateLag(sweep(0), sweep(0.1), 0, 1, 3);
+  assert.ok(Math.abs(lag - 0.1) < 0.02, `추정 ${lag}`);
+  assert.equal(estimateLag([], sweep(0), 0, 1, 3), null);
+});
+
+test("fastestTurn은 각도가 가장 빠르게 바뀐 순간을 고른다", () => {
+  const rows = [0, 1, 2, 3, 4].map((i) => ({ time: i, yaw: i < 2 ? 0 : i === 2 ? 50 : 55 }));
+  assert.equal(fastestTurn(rows, 0, 4), 1.5);
+  assert.equal(fastestTurn([], 2, 4), 3);
 });
