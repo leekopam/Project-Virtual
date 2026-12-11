@@ -65,9 +65,9 @@ const Scene = ({ id, seconds, values, metrics, plan }) => {
     case "filter": return <Filter values={values} seconds={seconds} jitter={jitterSummary(metrics)} />;
     case "dropout": return <Dropout values={values} metrics={metrics} />;
     case "remote": return <Remote values={values} plan={plan} seconds={seconds} />;
-    case "loss": return <Loss values={values} start={plan.loss} startTen={plan.lossTen} />;
+    case "loss": return <Loss values={values} start={plan.loss} startTen={plan.lossTen} seconds={seconds} />;
     case "camera": return <Camera values={values} start={plan.camera} />;
-    case "props": return <Props values={values} start={plan.props} startHost={plan.propsHost} />;
+    case "props": return <Props values={values} start={plan.props} startHost={plan.propsHost} seconds={seconds} />;
     case "alpha": return <Alpha />;
     case "warudo": return <Warudo start={plan.warudo} />;
     case "architecture": return <Architecture />;
@@ -248,7 +248,12 @@ const Dropout = ({ values, metrics }) => {
         label={isReceiving ? "입력 수신 중" : "입력 끊김"} tone={isReceiving ? undefined : C.warn} active={isReceiving} />
       <div style={{ position: "absolute", left: railX, top: TOP, width: W - SAFE_X - railX, display: "flex", flexDirection: "column", gap: 40 }}>
         <Enter><Stat value={typeof dropout.delay_s === "number" ? `${dropout.delay_s}초` : "-"} label="끊긴 뒤 복귀 시작" color={C.accent} /></Enter>
+        <Enter delay={8}><div style={{ fontSize: TYPE.small, color: C.sub }}>입 벌림 값</div></Enter>
       </div>
+      <LineChart x={railX + 70} y={TOP + 250} w={W - SAFE_X - railX - 70} h={300} from={DROPOUT_START} to={DROPOUT_START + 7} until={t}
+        min={0} max={100} unit="" ticks={[0, 50, 100]} cursor={lastPacket}
+        series={[{ rows: values.avatar_dropout ?? [], key: "jaw", color: C.accent, width: 5 }]} />
+      <div style={{ position: "absolute", left: railX + 70, top: TOP + 580, fontSize: TYPE.small, color: C.sub }}>점선 = 입력 끊김</div>
       <Timeline x={SAFE_X} y={TOP + panelH + 50} w={panelW} from={DROPOUT_START} to={DROPOUT_START + 7} now={t} lastPacket={lastPacket} recovery={recovery} />
     </>
   );
@@ -284,8 +289,8 @@ const Remote = ({ values, plan, seconds }) => {
   const rate = REMOTE_REPLAY_SPAN / (seconds - REMOTE_PLAY.seconds);
   const t = isReplay ? plan.remoteReplay + (s - REMOTE_PLAY.seconds) * rate : plan.remote + s;
   const shift = plan.remoteHost - plan.remote;
-  const panelH = 560;
-  const chartY = TOP + panelH + 90;
+  const panelH = 520;
+  const chartY = TOP + panelH + 110;
   const from = isReplay ? plan.remoteReplay : plan.remote;
   const to = isReplay ? plan.remoteReplay + REMOTE_REPLAY_SPAN : plan.remote + REMOTE_PLAY.seconds;
   const host = rowNow(values, "net_loss0_host", t + shift);
@@ -297,7 +302,7 @@ const Remote = ({ values, plan, seconds }) => {
       <Panel src={host ? frameFile("net_loss0_host", host.frame) : null} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="호스트 PC" />
       <Panel src={client ? frameFile("net_loss0_client", client.frame) : null} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH}
         label="원격 PC" active verdict={isReplay && plan.remoteLag !== null ? `약 ${plan.remoteLag.toFixed(2)}초 뒤 따라옴` : null} />
-      <div style={{ position: "absolute", left: SAFE_X, top: chartY - 50, fontSize: TYPE.small, color: C.sub }}>
+      <div style={{ position: "absolute", left: SAFE_X, top: chartY - 72, fontSize: TYPE.small, color: C.sub }}>
         {isReplay ? "같은 순간의 고개 좌우 각도 · 점선은 지금 보이는 순간" : "두 PC의 고개 좌우 각도 (같은 시각으로 맞춤)"}
       </div>
       <LineChart x={SAFE_X + 80} y={chartY} w={1080} h={190} from={from} to={to} until={isReplay ? to : t} cursor={isReplay ? t : undefined}
@@ -307,7 +312,7 @@ const Remote = ({ values, plan, seconds }) => {
           { rows: values.net_loss0_client ?? [], key: "yaw", color: C.accent, width: 4 },
         ]} />
       <Legend items={[[C.muted, "호스트 PC (먼저 움직임)"], [C.accent, "원격 PC"]]} style={{ left: SAFE_X + 80, top: chartY + 214 }} />
-      <div style={{ position: "absolute", left: SAFE_X + 1260, top: chartY - 50, display: "flex", flexDirection: "column", gap: 26 }}>
+      <div style={{ position: "absolute", left: SAFE_X + 1260, top: chartY - 72, display: "flex", flexDirection: "column", gap: 26 }}>
         {plan.remoteLag !== null ? <Enter delay={10}><Stat value={`약 ${plan.remoteLag.toFixed(2)}초`} label="두 화면 사이 지연" color={C.accent} /></Enter> : null}
         <Enter delay={18}><Stat value="약 1 KB/s" label="움직임 전송량" /></Enter>
       </div>
@@ -316,16 +321,25 @@ const Remote = ({ values, plan, seconds }) => {
 };
 
 // ---- 03 원격: 손실 내성 ----
-const Loss = ({ values, start, startTen }) => {
+const LOSS_CHART = { w: 1480, h: 150 };
+const Loss = ({ values, start, startTen, seconds }) => {
   const t = start + useSeconds();
-  const panelH = 640;
+  const panelH = 520;
+  const chartY = TOP + panelH + 130;
   return (
     <>
       <ChapterTag number="03" name="원격 · 데이터가 빠져도 끊기지 않음" />
       <ProofBadge seconds={t} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
       <CapturePanel run="net_loss0_client" values={values} start={start} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="입력 손실 0%" active />
       <CapturePanel run="net_loss10_client" values={values} start={startTen} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} label="입력 손실 10%" tone={C.warn} />
-      <Band x={SAFE_X} y={TOP + panelH + 36} w={W - SAFE_X * 2} title="입력 10%를 잃어도 원격 화면은 그대로" />
+      <Band x={SAFE_X} y={TOP + panelH + 28} w={W - SAFE_X * 2} title="입력 10%를 잃어도 두 선이 거의 겹침" />
+      <LineChart x={SAFE_X + 80} y={chartY} w={LOSS_CHART.w} h={LOSS_CHART.h} from={start} to={start + seconds} until={t}
+        min={-60} max={60} unit="°" ticks={[-50, 0, 50]}
+        series={[
+          { rows: values.net_loss0_client ?? [], key: "yaw", color: C.accent, width: 8 },
+          { rows: values.net_loss10_client ?? [], key: "yaw", shift: startTen - start, color: C.warn, width: 4 },
+        ]} />
+      <Legend items={[[C.accent, "손실 0% 고개 좌우 각도"], [C.warn, "손실 10%"]]} style={{ left: SAFE_X + 80, top: chartY + LOSS_CHART.h + 20 }} />
     </>
   );
 };
@@ -343,14 +357,27 @@ const Camera = ({ values, start }) => (
 
 // ---- 04 방송: 소품 ----
 // 네트워크 확인 빌드의 자동 상호작용(-auto-interaction 3)으로 3초마다 던지기·쓰다듬기를 번갈아 실행한 캡처.
-const Props = ({ values, start, startHost }) => {
+// 원격 화면 기준 사건 시각(초). 공은 약 0.5초만 보여 1배속 뒤 던지기 순간을 느리게 다시 보여 준다.
+const PROP_EVENTS = [[12.8, "소품 던짐"], [15.8, "쓰다듬기"], [18.8, "소품 던짐"]];
+const PROPS_PLAY = 5;
+const PROPS_REPLAY = { start: 12.5, span: 1.1 };
+const EVENT_SHOW = 1.2;
+const Props = ({ values, start, startHost, seconds }) => {
   const panelH = PAIR_H;
+  const s = useSeconds();
+  const isReplay = s >= PROPS_PLAY;
+  const rate = PROPS_REPLAY.span / (seconds - PROPS_PLAY);
+  const t = isReplay ? PROPS_REPLAY.start + (s - PROPS_PLAY) * rate : start + s;
+  const hostT = t + startHost - start;
+  const event = PROP_EVENTS.find(([at]) => t >= at && t < at + EVENT_SHOW);
+  const host = rowNow(values, "net_props_host", hostT);
+  const client = rowNow(values, "net_props_client", t);
   return (
     <>
       <ChapterTag number="04" name="방송 · 소품 던지기 반응" />
-      <ProofBadge seconds={start + useSeconds()} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
-      <CapturePanel run="net_props_host" values={values} start={startHost} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="호스트 PC" />
-      <CapturePanel run="net_props_client" values={values} start={start} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} label="원격 PC" active />
+      <ProofBadge seconds={t} speed={isReplay ? `${rate.toFixed(2)}배속 다시 보기` : "1.0배속"} style={{ right: SAFE_X, top: SAFE_Y - 6 }} />
+      <Panel src={host ? frameFile("net_props_host", host.frame) : null} x={SAFE_X} y={TOP} w={HALF_W} h={panelH} label="호스트 PC" verdict={event?.[1]} />
+      <Panel src={client ? frameFile("net_props_client", client.frame) : null} x={SAFE_X + HALF_W + GAP} y={TOP} w={HALF_W} h={panelH} label="원격 PC" active verdict={event?.[1]} />
       <Band x={SAFE_X} y={TOP + panelH + 40} w={W - SAFE_X * 2} title="던진 소품과 쓰다듬기에 아바타가 반응">
         원격 PC도 같은 순서로 반응
       </Band>
@@ -431,7 +458,7 @@ const Architecture = () => {
   ];
   return (
     <>
-      <ChapterTag number="05" name="구조" />
+      <ChapterTag number="05" name="구조 · 전체 흐름" />
       <Enter delay={20}>
         <svg style={{ position: "absolute", left: 0, top: 0 }} width={W} height={H}>
           <defs>
