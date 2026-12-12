@@ -14,7 +14,7 @@ iPhone으로 찍은 표정을 VRM 아바타에 실시간으로 옮기고, 떨어
 - 소리는 나오지 않습니다.
 - 각 단계는 아래 "기능"에서 GIF로 나눠 자세히 설명합니다.
 
-https://github.com/user-attachments/assets/VIDEO-ID
+https://github.com/user-attachments/assets/73ef8403-c1af-4711-bfcf-a988a6a845de
 
 ## 핵심 결과
 
